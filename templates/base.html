@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MasterBuy{% endblock %} — {{ company_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+{% if current_user.is_authenticated %}
+<div id="shell-bar">
+  <div class="logo"><span class="box">MB</span>MasterBuy — {{ company_name }}</div>
+  <div class="spacer"></div>
+  <div class="user-info">
+    <div>{{ current_user.full_name }}</div>
+    <div class="role">{{ current_user.role|capitalize }} · <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;padding:0;color:#cde3ff;text-decoration:underline;cursor:pointer;">Esci</button></form></div>
+  </div>
+</div>
+
+<div id="layout">
+  <nav id="sidebar">
+    <div class="sidebar-title">MasterBuy</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='dashboard.home' }}" href="{{ url_for('dashboard.home') }}">🏠 Home</a>
+    <div class="sidebar-company-box">
+      <div class="sidebar-company-title">🏢 Iron Segnaletica</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.rfqs' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.rfqs', azienda='IRSE') }}">📨 Richieste di offerta (RFQ)</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.purchase_orders' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.purchase_orders', azienda='IRSE') }}">📦 Ordini d'acquisto</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.goods_receipts' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.goods_receipts', azienda='IRSE') }}">📥 Entrata merci</a>
+    </div>
+    <div class="sidebar-company-box wood">
+      <div class="sidebar-company-title">🏢 Iron Wood</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.rfqs' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.rfqs', azienda='IRWD') }}">📨 Richieste di offerta (RFQ)</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.purchase_orders' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.purchase_orders', azienda='IRWD') }}">📦 Ordini d'acquisto</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.goods_receipts' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.goods_receipts', azienda='IRWD') }}">📥 Entrata merci</a>
+    </div>
+    <div class="sidebar-title">Fatture fornitori</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.invoice_verification' and not request.args.get('azienda') }}" href="{{ url_for('mm.invoice_verification') }}">🔍 Verifica fattura (tre vie)</a>
+    <div class="sidebar-title">Magazzino</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.magazzino' }}" href="{{ url_for('logistics.magazzino') }}">📦 Fabbisogno</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.ordini_fornitori' }}" href="{{ url_for('logistics.ordini_fornitori') }}">📥 Situazione ordini fornitore</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.magazzino_wood' }}" href="{{ url_for('logistics.magazzino_wood') }}">🏭 Magazzino officina interna</a>
+    <div class="sidebar-title">Anagrafiche</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='parties.party_list' }}" href="{{ url_for('parties.party_list') }}">🤝 Fornitori</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='parties.payment_term_list' }}" href="{{ url_for('parties.payment_term_list') }}">📅 Termini di pagamento</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint=='materials.material_list' }}" href="{{ url_for('materials.material_list') }}">🏷️ Articoli</a>
+  </nav>
+
+  <main id="content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+{% else %}
+  {% block guest_content %}{% endblock %}
+{% endif %}
+
+  {% block scripts %}{% endblock %}
+<script src="{{ url_for('static', filename='js/material-autocomplete.js') }}"></script>
+</body>
+</html>

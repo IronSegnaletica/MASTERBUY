@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="card-header"><span>🛒</span> Acquisti — Panoramica</div>
+  <div class="card-body"><div class="form-grid">
+    {% for nome, n, pagina in numeri %}
+    <a href="{{ url_for(pagina) }}" style="text-decoration:none;">
+      <div style="font-size:11px; color:var(--ml-label); text-transform:uppercase;">{{ nome }}</div>
+      <div style="font-size:22px; font-weight:700; color:var(--ml-blue-dark);">{{ n }}</div>
+    </a>
+    {% endfor %}
+  </div></div>
+</div>
+{% endblock %}
