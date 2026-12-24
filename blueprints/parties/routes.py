@@ -1,4 +1,4 @@
-"""Anagrafica unica dei soggetti economici."""
+"""Anagrafica dei fornitori."""
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import login_required
 from decimal import Decimal, InvalidOperation
@@ -11,28 +11,23 @@ parties_bp = Blueprint("parties", __name__, template_folder="../../templates/par
 def _save_subject(subject=None):
     code = request.form.get("code", "").strip().upper()
     name = request.form.get("name", "").strip()
-    is_customer = request.form.get("is_customer") == "on"
-    is_supplier = request.form.get("is_supplier") == "on"
     if not code or not name:
         return None, "Codice e denominazione sono obbligatori."
-    if not is_customer and not is_supplier:
-        return None, "Seleziona almeno un ruolo: cliente o fornitore."
     duplicate = EconomicSubject.query.filter(EconomicSubject.code == code)
     if subject:
         duplicate = duplicate.filter(EconomicSubject.id != subject.id)
     if duplicate.first():
-        return None, f"Esiste già il soggetto {code}."
+        return None, f"Esiste già il codice {code}."
     if subject is None:
         subject = EconomicSubject(code=code, name=name)
         db.session.add(subject)
     for field in ("name", "subject_type", "piva", "codice_fiscale", "indirizzo", "cap", "comune",
-                  "provincia", "nazione", "email", "pec", "telefono", "codice_destinatario",
+                  "provincia", "nazione", "email", "pec", "telefono",
                   "payment_terms", "iban"):
         value = request.form.get(field, "").strip()
         setattr(subject, field, value or None)
     subject.code = code
     subject.nazione = subject.nazione or "IT"
-    subject.codice_destinatario = (subject.codice_destinatario or "0000000").upper()
     subject.payment_terms = subject.payment_terms or "Netto 30gg"
     credit_limit_str = request.form.get("credit_limit", "").strip().replace(",", ".")
     if credit_limit_str:
@@ -42,11 +37,9 @@ def _save_subject(subject=None):
             return None, "Castelletto non valido — usa un numero (es. 5000 o 5000,50)."
     else:
         subject.credit_limit = None
-    subject.split_payment = request.form.get("split_payment") == "on"
     payment_term_id = request.form.get("payment_term_id", type=int)
     subject.payment_term_id = payment_term_id if payment_term_id and PaymentTerm.query.get(payment_term_id) else None
-    subject.is_customer = is_customer
-    subject.is_supplier = is_supplier
+    subject.is_supplier = True
     subject.active = request.form.get("active") == "on"
     return subject, None
 
@@ -60,9 +53,9 @@ def party_list():
             flash(error, "danger")
         else:
             db.session.commit()
-            flash(f"Soggetto economico {party.code} creato.", "success")
+            flash(f"Fornitore {party.code} creato.", "success")
             return redirect(url_for("parties.party_list"))
-    parties = EconomicSubject.query.order_by(EconomicSubject.name).all()
+    parties = EconomicSubject.query.filter_by(is_supplier=True).order_by(EconomicSubject.name).all()
     payment_terms = PaymentTerm.query.filter_by(active=True).order_by(PaymentTerm.code).all()
     return render_template("parties/list.html", parties=parties, payment_terms=payment_terms)
 
@@ -77,7 +70,7 @@ def party_edit(party_id):
             flash(error, "danger")
         else:
             db.session.commit()
-            flash("Soggetto economico aggiornato.", "success")
+            flash("Fornitore aggiornato.", "success")
             return redirect(url_for("parties.party_list"))
     payment_terms = PaymentTerm.query.filter_by(active=True).order_by(PaymentTerm.code).all()
     return render_template("parties/edit.html", party=party, payment_terms=payment_terms)
@@ -150,7 +143,7 @@ def payment_term_delete(term_id):
     term = PaymentTerm.query.get_or_404(term_id)
     in_uso = EconomicSubject.query.filter_by(payment_term_id=term.id).count()
     if in_uso:
-        flash(f"Impossibile eliminare {term.code}: usato da {in_uso} soggetto/i economico/i. "
+        flash(f"Impossibile eliminare {term.code}: usato da {in_uso} fornitore/i. "
               "Cambia prima il loro termine di pagamento.", "danger")
         return redirect(url_for("parties.payment_term_list"))
     db.session.delete(term)

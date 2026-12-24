@@ -2,48 +2,57 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}MasterBuy{% endblock %} — {{ company_name }}</title>
+  <title>{% block title %}{{ app_name }}{% endblock %} — {{ app_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
 {% if current_user.is_authenticated %}
 <div id="shell-bar">
-  <div class="logo"><span class="box">MB</span>MasterBuy — {{ company_name }}</div>
+  <div class="logo"><span class="box">{{ sigla }}</span>{{ app_name }}</div>
+  {% if azienda_corrente %}
+  <form method="post" action="{{ url_for('aziende.scegli') }}" style="margin-left:20px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.path if request.method == 'GET' else '' }}">
+    <select name="company_id" aria-label="Azienda in cui lavori" onchange="this.form.submit()" style="background:var(--ml-header);color:#cde3ff;border:1px solid #2c3a4d;border-radius:4px;padding:4px 8px;font-size:12.5px;">
+      {% for c in aziende_attive %}<option value="{{ c.id }}" {{ 'selected' if azienda_corrente.id == c.id }}>🏢 {{ c.name }}</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
   <div class="spacer"></div>
   <div class="user-info">
     <div>{{ current_user.full_name }}</div>
-    <div class="role">{{ current_user.role|capitalize }} · <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;padding:0;color:#cde3ff;text-decoration:underline;cursor:pointer;">Esci</button></form></div>
+    <div class="role"><a href="{{ url_for('auth.cambia_password') }}" style="color:#cde3ff;">Password</a> · <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;padding:0;color:#cde3ff;text-decoration:underline;cursor:pointer;">Esci</button></form></div>
   </div>
 </div>
 
 <div id="layout">
   <nav id="sidebar">
-    <div class="sidebar-title">MasterBuy</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='dashboard.home' }}" href="{{ url_for('dashboard.home') }}">🏠 Home</a>
-    <div class="sidebar-company-box">
-      <div class="sidebar-company-title">🏢 Iron Segnaletica</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.rfqs' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.rfqs', azienda='IRSE') }}">📨 Richieste di offerta (RFQ)</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.purchase_orders' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.purchase_orders', azienda='IRSE') }}">📦 Ordini d'acquisto</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.goods_receipts' and request.args.get('azienda')=='IRSE' }}" href="{{ url_for('mm.goods_receipts', azienda='IRSE') }}">📥 Entrata merci</a>
-    </div>
-    <div class="sidebar-company-box wood">
-      <div class="sidebar-company-title">🏢 Iron Wood</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.rfqs' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.rfqs', azienda='IRWD') }}">📨 Richieste di offerta (RFQ)</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.purchase_orders' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.purchase_orders', azienda='IRWD') }}">📦 Ordini d'acquisto</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.goods_receipts' and request.args.get('azienda')=='IRWD' }}" href="{{ url_for('mm.goods_receipts', azienda='IRWD') }}">📥 Entrata merci</a>
-    </div>
-    <div class="sidebar-title">Fatture fornitori</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='mm.invoice_verification' and not request.args.get('azienda') }}" href="{{ url_for('mm.invoice_verification') }}">🔍 Verifica fattura (tre vie)</a>
-    <div class="sidebar-title">Magazzino</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.magazzino' }}" href="{{ url_for('logistics.magazzino') }}">📦 Fabbisogno</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.ordini_fornitori' }}" href="{{ url_for('logistics.ordini_fornitori') }}">📥 Situazione ordini fornitore</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='logistics.magazzino_wood' }}" href="{{ url_for('logistics.magazzino_wood') }}">🏭 Magazzino officina interna</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['dashboard.home'] }}" href="{{ url_for('dashboard.home') }}">🏠 Home</a>
+    <div class="sidebar-title">Ordini</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.rfqs'] }}" href="{{ url_for('mm.rfqs') }}">📨 Richieste di offerta</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.purchase_orders', 'mm.purchase_order'] }}" href="{{ url_for('mm.purchase_orders') }}">📦 Ordini ai fornitori</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['logistics.ordini_fornitori'] }}" href="{{ url_for('logistics.ordini_fornitori') }}">🚚 Consegne</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.goods_receipts'] }}" href="{{ url_for('mm.goods_receipts') }}">📥 Entrata merci</a>
+    <div class="sidebar-title">Fatture</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['fatture.lista', 'fatture.dettaglio'] }}" href="{{ url_for('fatture.lista') }}">🧾 Fatture in arrivo</a>
+    {% if config.MASTERLOGISTIC_URL or config.IRONPRODUCTION_URL %}<div class="sidebar-title">Magazzino</div>{% endif %}
+    {% if config.MASTERLOGISTIC_URL %}
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['logistics.magazzino'] }}" href="{{ url_for('logistics.magazzino') }}">📊 Fabbisogno</a>
+    {% endif %}
+    {% if config.IRONPRODUCTION_URL %}
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['logistics.magazzino_wood'] }}" href="{{ url_for('logistics.magazzino_wood') }}">🏭 Magazzino Iron Wood</a>
+    {% endif %}
     <div class="sidebar-title">Anagrafiche</div>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='parties.party_list' }}" href="{{ url_for('parties.party_list') }}">🤝 Fornitori</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='parties.payment_term_list' }}" href="{{ url_for('parties.payment_term_list') }}">📅 Termini di pagamento</a>
-    <a class="sidebar-link {{ 'active' if request.endpoint=='materials.material_list' }}" href="{{ url_for('materials.material_list') }}">🏷️ Articoli</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['parties.party_list', 'parties.party_edit'] }}" href="{{ url_for('parties.party_list') }}">🤝 Fornitori</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['materials.material_list'] }}" href="{{ url_for('materials.material_list') }}">🏷️ Articoli</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['parties.payment_term_list'] }}" href="{{ url_for('parties.payment_term_list') }}">📅 Termini di pagamento</a>
+    {% if current_user.is_commercialista %}
+    <div class="sidebar-title">Amministrazione</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['utenti.lista'] }}" href="{{ url_for('utenti.lista') }}">👤 Utenti e accessi</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint in ['aziende.lista'] }}" href="{{ url_for('aziende.lista') }}">🏢 Aziende</a>
+    {% endif %}
   </nav>
 
   <main id="content">

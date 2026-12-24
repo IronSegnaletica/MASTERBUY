@@ -10,11 +10,7 @@
     <div style="font-size:48px;">🔒</div>
     <h2>Accesso Riservato</h2>
     <p style="color:var(--ml-label);">
-      {% if current_user.is_authenticated and current_user.is_desk %}
-        Questa è un'area di Amministrazione (Ledger) — il tuo utente ha accesso solo al portale Desk.
-      {% else %}
-        Questa area è visibile solo al ruolo Commercialista.
-      {% endif %}
+      Questa pagina è solo per l'amministratore.
     </p>
     <a class="btn btn-primary" href="{{ url_for('dashboard.home') }}" style="display:inline-block; margin-top:12px;">Torna alla Home</a>
   </div>

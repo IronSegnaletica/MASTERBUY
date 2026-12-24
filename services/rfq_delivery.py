@@ -16,7 +16,7 @@ def send_rfq_email(rfq, supplier):
         raise RfqDeliveryError(f"Il fornitore {supplier.name} non ha e-mail/PEC in anagrafica.")
     msg = EmailMessage()
     msg["Subject"] = f"Richiesta di preventivo {rfq.rfq_number} — {rfq.material.code}"
-    msg["From"] = f'{cfg.get("RFQ_FROM_NAME")} <{sender}>'
+    msg["From"] = f'{rfq.company.name if rfq.company else cfg.get("RFQ_FROM_NAME")} <{sender}>'
     msg["To"] = recipient
     msg.set_content(f"""Spett.le {supplier.name},
 
@@ -32,7 +32,7 @@ Note: {rfq.notes or '—'}
 Indicare prezzo unitario, disponibilità, tempi di consegna e validità dell'offerta.
 
 Cordiali saluti,
-{cfg.get("RFQ_FROM_NAME")}
+{rfq.company.name if rfq.company else cfg.get("RFQ_FROM_NAME")}
 """)
     try:
         with smtplib.SMTP(host, cfg.get("RFQ_SMTP_PORT", 587), timeout=20) as smtp:

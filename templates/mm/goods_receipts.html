@@ -1,119 +1,68 @@
 {% extends "base.html" %}
-{% block title %}Entrata Merci{% endblock %}
+{% block title %}Entrata merci{% endblock %}
 {% block content %}
 <div class="card">
-  <div class="card-header">📥 MIGO — Entrata Merci su Ordine d'Acquisto
-    {% if azienda %}<span class="tx-code" style="background:var(--ml-blue-dark);">{{ azienda.name }}</span>{% endif %}
-    <span class="tx-code">MIGO 101</span></div>
+  <div class="card-header">📥 Merce arrivata</div>
   <div class="card-body">
-    {% if not azienda %}
-    <div class="info-box" style="margin-bottom:14px;">Nessuna azienda selezionata dal menu — questa Entrata Merci non verrà
-      taggata per nessuna azienda specifica. Torna alla home e scegli "EM — Entrata merci" sotto Iron Segnaletica o Iron Wood.</div>
-    {% endif %}
-    <div class="info-box">
-      Alla ricezione del DDT registra subito
-      <span class="mono">Dare Magazzino / Avere 165000 Ricevimenti da fatturare (EM/RF)</span>
-      al <strong>prezzo ordine</strong>. IVA e debito fornitore nasceranno solo con la MIRO.<br>
-      Questa operazione aggiorna la contabilità, il ricevuto sull'OA e carica davvero la giacenza nel magazzino interno.
-    </div>
-    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="company_id" value="{{ azienda.id if azienda else '' }}">
+    {% if aperti %}
+    <form method="POST" id="entrata"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-grid" style="margin-bottom:12px;">
-        <div class="form-group" style="grid-column:1/-1;">
-          <label>Ordini d'acquisto <span class="req">*</span> <small>(seleziona uno o più — stesso fornitore: un DDT può evadere più OA aperti insieme)</small></label>
-          <div style="display:flex; flex-wrap:wrap; gap:10px;">
-            {% for p in open_pos %}
-            <label style="display:inline-flex; align-items:center; gap:5px; border:1px solid var(--ml-border); border-radius:4px; padding:4px 10px;">
-              <input type="checkbox" name="po_ids[]" value="{{ p.id }}" class="migo-po-check" data-vendor-id="{{ p.economic_subject_id }}" onchange="showMigoLines()">
-              {{ p.doc_number }} — {{ p.party.name }} ({{ p.status }})
-            </label>
-            {% endfor %}
-          </div>
-          <small id="migo-vendor-warning" style="color:var(--ml-red); display:none;">Seleziona ordini dello stesso fornitore — un'Entrata Merci corrisponde a un solo DDT ricevuto.</small>
-        </div>
-        <div class="form-group"><label>N. DDT del fornitore</label><input type="text" name="ddt_vendor_ref" placeholder="es. 458/2026"></div>
-        <div class="form-group"><label>Data DDT / entrata merci <span class="req">*</span></label><input type="date" name="ddt_date" value="{{ today }}" required></div>
-        <div class="form-group"><label>Data registrazione contabile <span class="req">*</span></label><input type="date" name="posting_date" value="{{ today }}" required></div>
+        <div class="form-group"><label for="ddt">Numero del DDT</label><input name="ddt_vendor_ref" id="ddt" maxlength="60"></div>
+        <div class="form-group"><label for="ddt_date">Data del DDT <span class="req">*</span></label><input type="date" name="ddt_date" id="ddt_date" value="{{ oggi }}" required></div>
       </div>
-
-      {% for p in open_pos %}
-      <div class="migo-lines" data-po-id="{{ p.id }}" style="display:none; margin-bottom:12px;">
-        <div class="theory-note" style="margin-bottom:4px;">OA {{ p.doc_number }} — {{ p.party.name }}</div>
-        <table class="masterledger-table">
-          <thead><tr><th>Articolo</th><th class="td-num">Ordinato</th><th class="td-num">Già ricevuto</th><th class="td-num">Residuo</th><th style="width:150px;">Quantità del DDT</th></tr></thead>
-          <tbody>
-          {% for l in p.lines %}
-            {% set residual = l.qty - (l.qty_received or 0) %}
-            {% if residual > 0 %}
-            <tr>
-              <td>{{ l.material.code }} — {{ l.material.description }}</td>
-              <td class="td-num">{{ '%.3f'|format(l.qty) }}</td>
-              <td class="td-num">{{ '%.3f'|format(l.qty_received or 0) }}</td>
-              <td class="td-num">{{ '%.3f'|format(residual) }}</td>
-              <td><input type="number" step="0.001" min="0" max="{{ residual }}" name="recv_qty_{{ l.id }}" value="{{ '%.3f'|format(residual) }}" style="width:100%;"></td>
-            </tr>
-            {% endif %}
-          {% endfor %}
-          </tbody>
-        </table>
+      <p>Scegli l'ordine, o più ordini dello stesso fornitore se sono arrivati con un solo DDT.</p>
+      {% for p in aperti %}
+      <div data-fornitore="{{ p.economic_subject_id }}" class="ordine" style="margin-bottom:8px;">
+        <label><input type="checkbox" name="po_ids[]" value="{{ p.id }}" {{ 'checked' if scelto == p.id }}> <strong class="mono">{{ p.doc_number }}</strong> {{ p.party.name if p.party else '—' }}, del {{ p.doc_date.strftime('%d/%m/%Y') }}</label>
+        <div class="righe" hidden style="overflow-x:auto; margin:8px 0 14px;">
+          <table class="masterledger-table">
+            <thead><tr><th>Articolo</th><th class="td-num">Ordinato</th><th class="td-num">Già arrivato</th><th style="width:150px;">Arrivato ora</th></tr></thead>
+            <tbody>{% for r in p.lines %}{% set manca = r.qty - (r.qty_received or 0) %}{% if manca > 0 %}
+              <tr><td><span class="mono fw-bold">{{ r.material.code }}</span> {{ r.material.description }}</td><td class="td-num">{{ r.qty|qta }} {{ r.material.uom }}</td><td class="td-num">{{ r.qty_received|qta }}</td>
+                <td><input inputmode="decimal" name="recv_qty_{{ r.id }}" value="{{ manca|qta }}" aria-label="Arrivato ora {{ r.material.code }}" disabled style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;"></td></tr>
+            {% endif %}{% endfor %}</tbody>
+          </table>
+        </div>
       </div>
       {% endfor %}
-
-      <div class="theory-note" style="margin-bottom:12px;">Puoi registrare tutto il residuo oppure indicare quantità parziali riga per riga. Le quantità a zero non vengono ricevute.</div>
-      <div class="btn-row"><button class="btn btn-primary" type="submit">Registra MIGO / Entrata Merci</button></div>
+      <div class="btn-row"><button class="btn btn-primary" type="submit">Registra entrata merci</button></div>
     </form>
+    {% else %}<div class="empty-state">Nessun ordine in attesa di merce.</div>{% endif %}
   </div>
 </div>
-
 <div class="card">
-  <div class="card-header">📋 Entrate Merci registrate {% if azienda %}— {{ azienda.name }}{% endif %}</div>
-  <div class="card-body">
-    {% if receipts %}
+  <div class="card-header">📋 Entrate merci</div>
+  <div class="card-body" style="overflow-x:auto;">
+    {% if entrate %}
     <table class="masterledger-table">
-      <thead><tr><th>Numero</th><th>Data</th><th>OA</th><th>Fornitore</th>{% if not azienda %}<th>Azienda</th>{% endif %}<th>DDT fornitore</th><th>Scrittura</th><th>Storno</th></tr></thead>
-      <tbody>
-        {% for g in receipts %}
-        <tr>
-          <td class="mono fw-bold">{{ g.doc_number }}</td>
-          <td>{{ g.doc_date.strftime('%d/%m/%Y') }}</td>
-          <td class="mono">{{ g.po.doc_number }}</td>
-          <td>{{ g.po.party.name }}</td>
-          {% if not azienda %}<td>{{ g.company.name if g.company else '—' }}</td>{% endif %}
-          <td>{{ g.ddt_vendor_ref or '—' }}</td>
-          <td>{% if g.journal_entry %}<span class="mono">{{ g.journal_entry.doc_number }}</span>{% else %}—{% endif %}</td>
-          <td>
-            {% if g.is_reversed %}<span class="status-badge" style="background: rgba(229,83,75,.2); color: var(--ml-red);">Stornata</span>
-            {% else %}
-            <details style="display:inline-block;">
-              <summary class="btn btn-ghost" style="display:inline;">Storna</summary>
-              <form method="post" action="{{ url_for('mm.goods_receipts_reverse', receipt_id=g.id) }}" style="margin-top:8px;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="reason" placeholder="Motivo (obbligatorio)" required style="width:200px;">
-                <button type="submit" class="btn">Conferma</button>
-              </form>
-            </details>
-            <form method="POST" action="{{ url_for('mm.goods_receipt_elimina', receipt_id=g.id) }}" style="display:inline;" onsubmit="return confirm('Eliminare definitivamente questa Entrata Merci? Le quantità sull\'ordine torneranno disponibili.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px; color:var(--ml-red);">🗑️ Elimina</button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
+      <thead><tr><th>Numero</th><th>Data DDT</th><th>DDT fornitore</th><th>Fornitore</th><th>Ordini</th><th></th></tr></thead>
+      <tbody>{% for g in entrate %}
+        <tr><td class="mono fw-bold">{{ g.doc_number }}</td><td>{{ g.doc_date.strftime('%d/%m/%Y') }}</td><td>{{ g.ddt_vendor_ref or '—' }}</td>
+          <td>{{ g.pos[0].party.name if g.pos and g.pos[0].party else '—' }}</td>
+          <td class="mono">{% for p in g.pos %}<a href="{{ url_for('.purchase_order', po_id=p.id) }}">{{ p.doc_number }}</a> {% endfor %}</td>
+          <td>{% if g.is_reversed %}<span class="color-red">Annullata: {{ g.reversal_reason }}</span>{% else %}
+            <details><summary style="cursor:pointer;">Annulla</summary><form method="POST" action="{{ url_for('.goods_receipt_annulla', receipt_id=g.id) }}" style="margin-top:6px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input name="reason" required maxlength="255" placeholder="Perché?" aria-label="Motivo"> <button class="btn btn-danger" type="submit">Annulla entrata</button></form></details>{% endif %}</td></tr>
+      {% endfor %}</tbody>
     </table>
     {% else %}<div class="empty-state">Nessuna entrata merci.</div>{% endif %}
   </div>
 </div>
 <script>
-function showMigoLines() {
-  const checks = document.querySelectorAll('.migo-po-check:checked');
-  const selectedIds = Array.from(checks).map(c => c.value);
-  document.querySelectorAll('.migo-lines').forEach(function (box) {
-    box.style.display = selectedIds.includes(box.dataset.poId) ? 'block' : 'none';
-  });
-  const vendorIds = new Set(Array.from(checks).map(c => c.dataset.vendorId));
-  document.getElementById('migo-vendor-warning').style.display = vendorIds.size > 1 ? 'block' : 'none';
-}
-document.addEventListener('DOMContentLoaded', showMigoLines);
+(function () {
+  const ordini = [...document.querySelectorAll('.ordine')];
+  function aggiorna() {
+    const scelto = ordini.find(o => o.querySelector('[type=checkbox]').checked);
+    ordini.forEach(o => {
+      const c = o.querySelector('[type=checkbox]');
+      c.disabled = !!scelto && o.dataset.fornitore !== scelto.dataset.fornitore;
+      o.style.opacity = c.disabled ? .45 : 1;
+      o.querySelector('.righe').hidden = !c.checked;
+      o.querySelectorAll('.righe input').forEach(i => i.disabled = !c.checked);
+    });
+  }
+  ordini.forEach(o => o.querySelector('[type=checkbox]').addEventListener('change', aggiorna));
+  aggiorna();
+})();
 </script>
 {% endblock %}

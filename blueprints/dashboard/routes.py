@@ -1,9 +1,8 @@
-"""Pagina iniziale di MasterBuy."""
-from flask import Blueprint, render_template
+"""Pagina iniziale: cosa c'è da fare oggi."""
+from flask import Blueprint, render_template, url_for
 from flask_login import login_required
 
-from extensions import db
-from models import GoodsReceipt, PurchaseOrder, PurchaseOrderLine, RequestForQuotation
+from models import PurchaseOrder, RequestForQuotation, SupplierInvoice
 
 dashboard_bp = Blueprint("dashboard", __name__, template_folder="../../templates/dashboard")
 
@@ -11,15 +10,18 @@ dashboard_bp = Blueprint("dashboard", __name__, template_folder="../../templates
 @dashboard_bp.route("/")
 @login_required
 def home():
-    da_verificare = (db.session.query(PurchaseOrderLine.po_id)
-                     .filter(PurchaseOrderLine.qty_received > PurchaseOrderLine.qty_invoiced)
-                     .distinct().count())
-    return render_template(
-        "dashboard/home.html",
-        numeri=[
-            ("Richieste di offerta aperte", RequestForQuotation.query.filter_by(status="aperta").count(), "mm.rfqs"),
-            ("Ordini fornitore aperti", PurchaseOrder.query.filter(PurchaseOrder.status != "fatturato").count(), "mm.purchase_orders"),
-            ("Entrate merci registrate", GoodsReceipt.query.filter_by(is_reversed=False).count(), "mm.goods_receipts"),
-            ("Ordini con fattura da verificare", da_verificare, "mm.invoice_verification"),
-        ],
-    )
+    def conta(modello, *filtri):
+        return modello.query.filter(*filtri).count()
+    ordini = PurchaseOrder.query.all()
+    F = SupplierInvoice
+    return render_template("dashboard/home.html", numeri=[
+        ("Fatture da verificare", conta(F, F.stato == "da_verificare"), url_for("fatture.lista")),
+        ("Approvate da inviare in ragioneria", conta(F, F.stato == "approvata", F.ledger_stato == ""),
+         url_for("fatture.lista", stato="approvata")),
+        ("Respinte dalla ragioneria", conta(F, F.stato == "approvata", F.ledger_stato == "respinta"),
+         url_for("fatture.lista", stato="approvata")),
+        ("Ordini in attesa di merce", sum(o.status in ("aperto", "parz. ricevuto") for o in ordini), url_for("mm.purchase_orders")),
+        ("Merce arrivata senza fattura", sum(any((r.qty_received or 0) > r.qty_invoiced for r in o.lines) for o in ordini),
+         url_for("mm.purchase_orders")),
+        ("Richieste di offerta aperte", conta(RequestForQuotation, RequestForQuotation.status != "ordinata"), url_for("mm.rfqs")),
+    ])

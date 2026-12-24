@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Aziende{% endblock %}
+{% block content %}
+{% if senza_azienda %}
+<div class="card">
+  <div class="card-header"><span>⚠️</span> {{ senza_azienda }} documenti senza azienda</div>
+  <div class="card-body">
+    <p style="margin-top:0;">Sono arrivati da MasterLedger senza dire di chi sono, e finché non li assegni non si vedono. <strong>Non si torna indietro da qui.</strong></p>
+    <form method="POST" action="{{ url_for('.assegna') }}" onsubmit="return confirm('Assegnarli tutti a ' + this.company_id.selectedOptions[0].text + '?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="btn-row"><select name="company_id" required aria-label="Azienda"><option value="">-- Scegli --</option>{% for a in aziende if a.active %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select>
+      <button class="btn btn-primary" type="submit">Assegna</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-header"><span>🏢</span> Aziende</div>
+  <div class="card-body" style="overflow-x:auto;">
+    <table class="masterledger-table">
+      <thead><tr><th>Codice</th><th>Nome</th><th>Partita IVA</th><th>Sede</th><th>Stato</th><th></th></tr></thead>
+      <tbody>{% for a in aziende %}<tr><td class="mono">{{ a.code }}</td><td>{{ a.name }}</td><td class="mono">{{ a.piva or 'da completare' }}</td>
+        <td>{{ a.indirizzo or '' }}{{ ', ' if a.indirizzo and a.comune }}{{ a.comune or '' }}</td><td>{{ 'Attiva' if a.active else 'Disattivata' }}</td>
+        <td><a class="btn btn-ghost" href="{{ url_for('.scheda', company_id=a.id) }}">Modifica</a></td></tr>{% endfor %}</tbody>
+    </table>
+    <div class="btn-row" style="margin-top:14px;"><a class="btn btn-primary" href="{{ url_for('.nuova') }}">Aggiungi azienda</a></div>
+  </div>
+</div>
+{% endblock %}

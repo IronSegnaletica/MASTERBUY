@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "fatture/_ragioneria.html" import ragioneria %}
+{% block title %}Fatture in arrivo{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">🧾 Carica le fatture dei fornitori</div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('.carica') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p style="margin-top:0;">I file XML (anche .p7m) scaricati da Aruba o dal cassetto fiscale. Puoi sceglierne più di uno.</p>
+      <div class="btn-row"><input type="file" name="xml_file" accept=".xml,.p7m" multiple required aria-label="File XML delle fatture"><button class="btn btn-primary" type="submit">Carica</button></div>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">📋 Fatture di {{ azienda_corrente.name }}</div>
+  <div class="card-body" style="overflow-x:auto;">
+    <div class="btn-row" style="margin:0 0 14px; flex-wrap:wrap;">
+      {% for s, nome in {'da_verificare': 'Da verificare', 'approvata': 'Approvate', 'respinta': 'Respinte'}.items() %}<a class="btn {{ 'btn-primary' if s == stato else 'btn-ghost' }}" href="{{ url_for('.lista', stato=s) }}">{{ nome }} ({{ conteggi[s] }})</a>{% endfor %}
+      {% if stato == 'approvata' and ledger_attivo %}<form method="POST" action="{{ url_for('.ragioneria') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost" type="submit">{{ 'Invia in ragioneria (%d) e aggiorna' % da_inviare if da_inviare else 'Aggiorna dalla ragioneria' }}</button></form>{% endif %}
+    </div>
+    {% if stato == 'approvata' and da_inviare and not ledger_attivo %}<div class="alert alert-warning">{{ da_inviare }} da inviare: il collegamento con MasterLedger non è ancora attivo.</div>{% endif %}
+    {% if fatture %}
+    <table class="masterledger-table">
+      <thead><tr><th>Numero</th><th>Data</th><th>Fornitore</th><th>Documento</th><th class="td-num">Totale €</th><th>{{ {'da_verificare': 'Confronto con ordini', 'approvata': 'Ragioneria', 'respinta': 'Motivo'}[stato] }}</th></tr></thead>
+      <tbody>{% for f in fatture %}
+        <tr><td class="mono fw-bold"><a href="{{ url_for('.dettaglio', invoice_id=f.id) }}">{{ f.numero }}</a></td><td>{{ f.data.strftime('%d/%m/%Y') }}</td><td>{{ f.party.name }}</td>
+          <td>{{ tipi[f.tipo_documento] }}</td><td class="td-num">{{ '-' if f.nota_credito and f.totale > 0 }}{{ f.totale|euro }}</td>
+          <td>{% if stato == 'da_verificare' %}{% if differenze[f.id] %}<span class="color-red fw-bold">Non torna ({{ differenze[f.id] }})</span>{% else %}<span class="color-green fw-bold">Torna</span>{% endif %}
+            {% elif stato == 'approvata' %}{{ ragioneria(f) }}{% if f.ledger_errore %}<br><small class="color-red">{{ f.ledger_errore }}</small>{% endif %}{% else %}{{ f.motivo }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<div class="empty-state">Nessuna fattura qui.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

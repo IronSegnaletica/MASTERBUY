@@ -1,0 +1,1 @@
+{% macro stato_ordine(p) %}<span class="status-badge {{ 'status-paid' if p.status in ('fatturato', 'ricevuto') else 'status-open' }}">{{ {'aperto': 'DA RICEVERE', 'parz. ricevuto': 'RICEVUTO IN PARTE', 'ricevuto': 'RICEVUTO', 'fatturato': 'FATTURATO'}[p.status] }}</span>{% endmacro %}

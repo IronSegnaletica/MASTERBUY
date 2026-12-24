@@ -1,3 +1,4 @@
+import hashlib
 import os
 from datetime import timedelta
 
@@ -16,7 +17,11 @@ class Config:
     legge da sola (con la piccola correzione "postgres://" -> "postgresql://"
     richiesta da SQLAlchemy 1.4+).
     """
-    SECRET_KEY = os.environ.get("SECRET_KEY", "cambia-questa-chiave-in-produzione")
+    # Senza SECRET_KEY la chiave si ricava dall'indirizzo del database, che
+    # contiene la sua password: mai una chiave fissa scritta nel codice, con cui
+    # chiunque lo legga potrebbe costruirsi una sessione valida.
+    SECRET_KEY = os.environ.get("SECRET_KEY") or hashlib.sha256(
+        ("masterbuy:" + (os.environ.get("DATABASE_URL") or basedir)).encode()).hexdigest()
 
     _database_url = os.environ.get("DATABASE_URL", f"sqlite:///{os.path.join(basedir, 'masterbuy.db')}")
     if _database_url.startswith("postgres://"):
@@ -28,16 +33,17 @@ class Config:
     SQLALCHEMY_DATABASE_URI = _database_url
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Nome azienda/cliente — configurabile per riutilizzare l'app con più
-    # clienti. Nessun "codice azienda" stile SAP: qui è un'unica ragione
-    # sociale per istanza, non un multi-company.
-    COMPANY_NAME = os.environ.get("COMPANY_NAME", "IRON SEGNALETICA")
+    # Nome del programma: "MasterBuy" per Iron, "MasterProcurement" per la
+    # versione a marchio proprio. Il codice è lo stesso.
+    APP_NAME = os.environ.get("APP_NAME", "MasterBuy")
+    COMPANY_NAME = os.environ.get("COMPANY_NAME", "Ufficio acquisti")  # firma delle e-mail ai fornitori
 
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
     REMEMBER_COOKIE_DURATION = timedelta(hours=8)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() in ("1", "true", "yes")
+    SESSION_COOKIE_SECURE = os.environ.get(
+        "SESSION_COOKIE_SECURE", "true" if os.environ.get("RAILWAY_ENVIRONMENT") else "false").lower() in ("1", "true", "yes")
     # Un form di Prima Nota/Preventivo con molte righe può restare aperto a
     # lungo (interruzioni, dati da recuperare altrove) prima dell'invio. Il
     # default di Flask-WTF è 1 ora — troppo poco per un uso reale, causa
@@ -48,18 +54,20 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
-    BOOTSTRAP_DEMO_USERS = os.environ.get("BOOTSTRAP_DEMO_USERS", "false").lower() in ("1", "true", "yes")
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
 
-    # Chiave API OpenAI per il suggerimento AI delle scritture di Prima Nota
-    # (facoltativa: se assente, il pulsante "Suggerisci con AI" mostra un
-    # errore chiaro invece di rompere il resto dell'applicazione).
-    OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+    # MasterLedger: dove vanno le fatture approvate. LEDGER_API_TOKEN è lo
+    # stesso valore di FATTURE_API_TOKEN in MasterLedger. Senza, le fatture
+    # approvate restano qui in attesa di invio.
+    LEDGER_URL = os.environ.get("LEDGER_URL", "").rstrip("/")
+    LEDGER_API_TOKEN = os.environ.get("LEDGER_API_TOKEN", "")
 
     # URL base del servizio MasterLogistic-WMS (fonte di verità per le giacenze).
     # Es. https://masterlogistic-wms-production.up.railway.app — SENZA slash finale.
     # Se assente, tutte le operazioni che leggono/scrivono giacenza restano bloccate
     # con un errore chiaro invece di proseguire silenziosamente con dati sbagliati.
     MASTERLOGISTIC_URL = os.environ.get("MASTERLOGISTIC_URL", "").rstrip("/")
+    MASTERLOGISTIC_AZIENDA = os.environ.get("MASTERLOGISTIC_AZIENDA", "IRSE")  # l'azienda di quel magazzino
 
     # URL base del servizio IronProduction (magazzino officina interna —
     # ferro per lavorazioni, filo di saldatura, DPI, consumabili). Endpoint
@@ -71,15 +79,6 @@ class Config:
     # MasterLogistic-WMS, qui l'autenticazione va prevista fin dall'inizio.
     IRONPRODUCTION_URL = os.environ.get("IRONPRODUCTION_URL", "").rstrip("/")
     IRONPRODUCTION_API_KEY = os.environ.get("IRONPRODUCTION_API_KEY", "")
-
-    # Token per l'integrazione INVERSA: IronProduction (Kanban Gruppi) legge
-    # da qui l'anagrafica articolo (costo standard, prezzo, tipo) quando si
-    # inserisce un codice — vedi blueprints/materials/routes.py::
-    # api_kanban_articolo. Chiave indipendente da IRONPRODUCTION_API_KEY
-    # (quella è per le chiamate che facciamo NOI verso IronProduction): va
-    # impostata identica anche lato IronProduction (MASTERLEDGERLIGHT_API_TOKEN).
-    KANBAN_API_TOKEN = os.environ.get("KANBAN_API_TOKEN", "")
-
 
     # Canale di inoltro RFQ: configura questi valori nell'ambiente di produzione.
     RFQ_SMTP_HOST = os.environ.get("RFQ_SMTP_HOST", "")

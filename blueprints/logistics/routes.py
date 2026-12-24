@@ -1,39 +1,13 @@
-"""
-blueprints/logistics/routes.py — Cruscotti in stile MasterLogistic-WMS.
-
-MasterLedgerLight non ha magazzino interno: lo stock qui sotto viene letto
-in tempo reale da MasterLogistic-WMS (services/logistic_client.get_magazzino,
-un'unica chiamata bulk per pagina, chiave = Material.code = sku WMS). Se il
-WMS non è raggiungibile/configurato, i cruscotti mostrano comunque ordini e
-scadenze ma con stock/disponibilità a 0 e un avviso — MasterLedger non
-inventa una giacenza propria.
-
-  - /logistics/magazzino          → tabella Stock/Impegnato/Ordinati/
-                                     Disponibilità/Scorta Minima/Fabbisogno
-  - /logistics/ordini-clienti     → card per ogni Ordine Cliente aperto
-  - /logistics/ordini-fornitori   → card per ogni Ordine Fornitore aperto
-
-"Impegnato Clienti" = campo impegnato di MasterLogistic-WMS (non più righe ordine ancora
-aperte. "Ordinati Fornitori" = qty - qty_received sulle righe
-PurchaseOrderLine ancora aperte. "Evadibilità" = quota delle righe ordine
-coperta dalla disponibilità netta WMS (stock+ordinati-impegnato), senza
-allocazione per priorità tra ordini concorrenti (approssimazione dichiarata).
-
-Stati mappati da WMS (che si basavano su un flusso PDF con conferma
-telefonica, corriere, imballaggio) a ciò che MasterLedger può davvero
-verificare sui suoi documenti:
-  Cliente:   MANCANO_CONFERME / ORDINI_CONFERMATI / EVADIBILE / EVASO
-             (+ overlay SCADUTO se delivery_due_date è passata)
-  Fornitore: DA_CONFERMARE / CONFERMATO / IN_ARRIVO / DA_RITIRARE / EVASI
-"""
-from datetime import date, datetime
+"""Fabbisogno di magazzino (letto dal WMS) e situazione degli ordini ai fornitori."""
+from datetime import datetime
 from decimal import Decimal
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session
 from flask_login import login_required
 
 from extensions import db
 from models import Material, PurchaseOrder, PurchaseOrderLine
+from services.azienda_corrente import SESSION_KEY
 from services.logistic_client import get_magazzino, LogisticError
 from services.ironproduction_client import get_giacenza_wood, IronProductionError
 
@@ -166,15 +140,7 @@ def aggiorna_scorta_minima(material_id):
     return redirect(url_for("logistics.magazzino"))
 
 
-# ══════════════════════════════════════════════════════════════
-# MAGAZZINO IRON WOOD — legge IronProduction (modulo Wood), non WMS.
-# Diverso dal Magazzino qui sopra: quello legge MasterLogistic-WMS ed è il
-# magazzino di Iron Segnaletica; questo legge IronProduction (giacenza_wood)
-# ed è il magazzino della società Iron Wood — due aziende, due magazzini
-# fisicamente diversi. IronProduction calcola già tutto da solo
-# (impegnato/ordinato/disponibile/fabbisogno): qui si mostra soltanto,
-# nessun ricalcolo lato MasterLedger.
-# ══════════════════════════════════════════════════════════════
+# Il magazzino di Iron Wood sta in IronProduction, che calcola già tutto.
 @logistics_bp.route("/magazzino-wood")
 @login_required
 def magazzino_wood():
@@ -202,14 +168,6 @@ def ordini_fornitori():
     for o in ordini:
         if o.status == "fatturato":
             continue  # ciclo chiuso, non interessa il cruscotto operativo
-        # Solo gli ordini per l'officina interna (IronProduction — ferro,
-        # filo di saldatura, DPI...): quelli destinati a MasterLogistic-WMS
-        # (prodotti finiti da rivendere) hanno GIÀ il loro tabellone cards
-        # dentro WMS stesso — ripeterlo qui sarebbe doppio e confusionario.
-        # Un ordine entra in questo tabellone se ha ALMENO una riga per
-        # l'officina interna (non serve che lo sia per intero).
-        if not any(l.material.purchase_destination == "iron_production" for l in o.lines):
-            continue
         tot = sum(float(l.qty) for l in o.lines) or 1
         ricevuto = sum(float(l.qty_received or 0) for l in o.lines)
         perc = round(ricevuto / tot * 100)
@@ -232,7 +190,7 @@ def ordini_fornitori():
 @logistics_bp.route("/ordini-fornitori/<int:order_id>/conferma", methods=["POST"])
 @login_required
 def mm_conferma_toggle(order_id):
-    o = PurchaseOrder.query.get_or_404(order_id)
+    o = db.first_or_404(db.select(PurchaseOrder).filter_by(id=order_id))
     o.confirmed = not o.confirmed
     db.session.commit()
     return jsonify({"ok": True, "confirmed": o.confirmed})
@@ -241,7 +199,7 @@ def mm_conferma_toggle(order_id):
 @logistics_bp.route("/ordini-fornitori/<int:order_id>/consegna", methods=["POST"])
 @login_required
 def mm_consegna(order_id):
-    o = PurchaseOrder.query.get_or_404(order_id)
+    o = db.first_or_404(db.select(PurchaseOrder).filter_by(id=order_id))
     data = request.get_json(silent=True) or request.form
     o.delivery_due_date = _parse_data_it(data.get("data"))
     db.session.commit()
@@ -251,7 +209,7 @@ def mm_consegna(order_id):
 @logistics_bp.route("/ordini-fornitori/<int:order_id>/ritiro", methods=["POST"])
 @login_required
 def mm_ritiro(order_id):
-    o = PurchaseOrder.query.get_or_404(order_id)
+    o = db.first_or_404(db.select(PurchaseOrder).filter_by(id=order_id))
     data = request.get_json(silent=True) or request.form
     valore = data.get("pickup_mode")
     if valore not in ("consegnano_loro", "ritiriamo_noi"):
@@ -266,6 +224,6 @@ def mm_ritiro(order_id):
 def mm_riordina():
     data = request.get_json(silent=True) or {}
     for i, order_id in enumerate(data.get("ids", [])):
-        PurchaseOrder.query.filter_by(id=order_id).update({"priority": i})
+        PurchaseOrder.query.filter_by(id=order_id, company_id=session.get(SESSION_KEY)).update({"priority": i})
     db.session.commit()
     return jsonify({"ok": True})

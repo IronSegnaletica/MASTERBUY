@@ -59,7 +59,9 @@
         const item = document.createElement("div");
         item.className = "ma-item";
         item.style.cssText = "padding:6px 10px; cursor:pointer;" + (i === activeIndex ? " background:var(--ml-blue-dark,#1e2c4d);" : "");
-        item.innerHTML = `<span class="mono" style="font-weight:700;">${m.code}</span> — ${m.description} <small style="opacity:.7;">(${m.uom})</small>`;
+const codice = document.createElement("b");
+        codice.textContent = m.code;
+        item.append(codice, ` — ${m.description} (${m.uom})`);
         item.addEventListener("mousedown", (e) => {
           e.preventDefault();
           select(m);

@@ -1,31 +1,28 @@
-{# Macro riutilizzabile: righe articolo con prezzo proposto dall'anagrafica #}
-{% macro lines_form(materials, price_field) %}
+{# Righe dell'ordine: articolo cercato mentre si scrive, prezzo proposto dall'anagrafica #}
+{% macro lines_form(bozza, massimo) %}
 <table class="masterledger-table" id="lines-table">
-  <thead><tr><th>Articolo</th><th style="width:110px;">Quantità</th><th style="width:130px;">Prezzo unit. €</th></tr></thead>
+  <thead><tr><th>Articolo</th><th style="width:130px;">Quantità</th><th style="width:150px;">Prezzo unitario €</th></tr></thead>
   <tbody>
-    {% for i in range(1, 6) %}
-    <tr>
-      <td>
-        <div class="material-autocomplete" data-row="{{ i }}" data-price-field="{{ price_field }}">
-          <input type="text" class="ma-search" placeholder="Cerca per codice o descrizione..." autocomplete="off"
-                 style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;">
-          <input type="hidden" class="ma-value" name="material_id_{{ i }}">
-        </div>
-      </td>
-      <td><input type="number" step="0.001" min="0" name="qty_{{ i }}" style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;"></td>
-      <td><input type="number" step="0.0001" min="0" name="price_{{ i }}" id="price_{{ i }}" style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;"></td>
+    {% for i in range(1, massimo + 1) %}{% set r = bozza[i - 1] if i <= bozza|length else none %}
+    <tr {{ 'hidden' if i > [5, bozza|length]|max }}>
+      <td><div class="material-autocomplete" data-row="{{ i }}">
+        <input type="text" class="ma-search" placeholder="Cerca per codice o descrizione…" autocomplete="off" aria-label="Articolo riga {{ i }}" value="{{ r.m.code ~ ' — ' ~ r.m.description if r }}" style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;">
+        <input type="hidden" class="ma-value" name="material_id_{{ i }}" value="{{ r.m.id if r }}"></div></td>
+      <td><input inputmode="decimal" name="qty_{{ i }}" aria-label="Quantità riga {{ i }}" value="{{ r.qty if r }}" style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;"></td>
+      <td><input inputmode="decimal" name="price_{{ i }}" id="price_{{ i }}" aria-label="Prezzo riga {{ i }}" value="{{ r.price if r }}" style="width:100%;padding:6px;background:var(--ml-bg);color:var(--ml-text);border:1px solid var(--ml-border);border-radius:4px;"></td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+<button type="button" class="btn btn-ghost" id="altra-riga" style="margin-top:8px;">Aggiungi riga</button>
 <script>
 document.getElementById('lines-table').addEventListener('material-selected', function (e) {
-  var container = e.target.closest('.material-autocomplete');
-  var row = container.dataset.row;
-  var priceField = container.dataset.priceField;
-  var price = priceField === 'sales_price' ? e.detail.sales_price : e.detail.standard_cost;
-  var priceInput = document.getElementById('price_' + row);
-  if (priceInput) priceInput.value = price.toFixed(4);
+  document.getElementById('price_' + e.target.closest('.material-autocomplete').dataset.row).value = e.detail.standard_cost.toFixed(4).replace('.', ',');
+});
+document.getElementById('altra-riga').addEventListener('click', function () {
+  const riga = document.querySelector('#lines-table tbody tr[hidden]');
+  if (riga) { riga.hidden = false; riga.querySelector('.ma-search').focus(); }
+  this.hidden = !document.querySelector('#lines-table tbody tr[hidden]');
 });
 </script>
 {% endmacro %}

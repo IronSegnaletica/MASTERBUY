@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Utenti e accessi{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header"><span>👤</span> Utenti e accessi</div>
+  <div class="card-body" style="overflow-x:auto;">
+    <table class="masterledger-table">
+      <thead><tr><th>Nome</th><th>Utente</th><th>Profilo</th><th>Stato</th><th>Ultimo accesso</th><th></th></tr></thead>
+      <tbody>
+      {% for u in utenti %}
+        <tr>
+          <td>{{ u.full_name }}</td><td class="mono">{{ u.username }}</td><td>{{ profili[u.role] }}</td>
+          <td>{% if not u.is_active_flag %}Disattivato{% elif not u.ha_password %}Senza password{% elif u.must_change_password %}Deve cambiare password{% else %}Attivo{% endif %}</td>
+          <td>{{ u.last_login_at.strftime('%d/%m/%Y') if u.last_login_at else 'mai' }}</td>
+          <td style="white-space:nowrap;">
+            {% if u.id == current_user.id %}<a class="btn btn-ghost" href="{{ url_for('auth.cambia_password') }}">Cambia la mia password</a>
+            {% else %}
+            <a class="btn {{ 'btn-ghost' if u.ha_password else 'btn-primary' }}" href="{{ url_for('.password', user_id=u.id) }}">Cambia password</a>
+            <form method="POST" action="{{ url_for('.cambia_stato', user_id=u.id) }}" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost" type="submit">{{ 'Disattiva' if u.is_active_flag else 'Riattiva' }}</button></form>
+            <form method="POST" action="{{ url_for('.elimina', user_id=u.id) }}" style="display:inline;" onsubmit="return confirm('Eliminare questo utente?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Elimina</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header"><span>➕</span> Nuovo utente</div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('.nuovo') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-group"><label for="full_name">Nome e cognome</label><input type="text" name="full_name" id="full_name" maxlength="120" required></div>
+        <div class="form-group"><label for="username">Nome utente, senza spazi</label><input type="text" name="username" id="username" maxlength="80" pattern="\S+" required autocomplete="off"></div>
+        <div class="form-group"><label for="profilo">Profilo</label><select name="profilo" id="profilo">
+          <option value="operatore">Acquisti — ordini, entrate merci e fatture che tornano con l'ordine</option>
+          <option value="direzione">Direzione — in più approva le fatture che non tornano</option>
+          <option value="commercialista">Amministratore — tutto, anche utenti e aziende</option></select></div>
+        <div class="form-group"><label for="password">Password (almeno {{ minimo }} caratteri)</label><input type="password" name="password" id="password" minlength="{{ minimo }}" required autocomplete="new-password"></div>
+        <div class="form-group"><label for="ripeti">Ripeti la password</label><input type="password" name="ripeti" id="ripeti" minlength="{{ minimo }}" required autocomplete="new-password"></div>
+      </div>
+      <p><label><input type="checkbox" name="da_cambiare" value="1" style="width:auto;"> Falla cambiare al primo accesso</label></p>
+      <button class="btn btn-primary" type="submit">Crea utente</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

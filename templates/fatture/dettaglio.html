@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "fatture/_ragioneria.html" import ragioneria %}
+{% block title %}Fattura {{ inv.numero }}{% endblock %}
+{% block content %}
+{% set aperta = inv.stato == 'da_verificare' %}
+<div class="card">
+  <div class="card-header">🧾 {{ tipi[inv.tipo_documento] }} {{ inv.numero }} · {{ inv.party.name }}</div>
+  <div class="card-body">
+    <p style="margin-top:0;">Del {{ inv.data.strftime('%d/%m/%Y') }} · imponibile {{ inv.imponibile|euro }} € · IVA {{ inv.imposta|euro }} € · <strong>totale {{ inv.totale|euro }} €</strong> · <a href="{{ url_for('.xml', invoice_id=inv.id) }}">scarica XML</a></p>
+    {% if aperta %}
+      {% if differenze %}<div class="alert alert-danger"><strong>Non torna:</strong><ul style="margin:6px 0 0; padding-left:20px;">{% for d in differenze %}<li>{{ d }}</li>{% endfor %}</ul></div>
+      {% else %}<div class="alert alert-success"><strong>Torna:</strong> prezzi e quantità corrispondono all'ordine e alla merce arrivata.</div>{% endif %}
+    {% else %}
+      <div class="alert alert-{{ 'success' if inv.stato == 'approvata' else 'danger' }}"><strong>{{ 'Approvata' if inv.stato == 'approvata' else 'Respinta' }}</strong> da {{ inv.decisa_da.full_name if inv.decisa_da else '—' }}{% if inv.motivo %}: {{ inv.motivo }}{% endif %}
+        {% if differenze != [''] %}<ul style="margin:6px 0 0; padding-left:20px;">{% for d in differenze %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</div>
+      {% if inv.stato == 'approvata' %}<p>In ragioneria: {{ ragioneria(inv) }} {% if inv.ledger_errore %}<span class="color-red">{{ inv.ledger_errore }}</span>{% endif %}</p>{% endif %}
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('.collega', invoice_id=inv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="overflow-x:auto;"><table class="masterledger-table">
+        <thead><tr><th>Riga</th><th>In fattura</th><th class="td-num">Quantità</th><th class="td-num">Prezzo €</th><th class="td-num">Importo €</th><th style="min-width:300px;">Riga d'ordine</th></tr></thead>
+        <tbody>{% for r in inv.lines %}
+          <tr><td>{{ r.numero }}</td><td>{% if r.codice %}<span class="mono fw-bold">{{ r.codice }}</span> {% endif %}{{ r.descrizione }}</td><td class="td-num">{{ r.qty|qta }}</td><td class="td-num">{{ r.price|euro(4) }}</td><td class="td-num">{{ r.amount|euro }}</td>
+            <td>{% if aperta and not inv.nota_credito %}<select name="riga{{ r.id }}" aria-label="Ordine per la riga {{ r.numero }}" onchange="this.form.submit()" style="width:100%;"><option value="">— senza ordine —</option>
+                {% for o in ordini %}<option value="{{ o.id }}" {{ 'selected' if o.id == r.po_line_id }}>{{ o.po.doc_number }} · {{ o.material.code }} · {{ o.qty|qta }} a {{ o.price|euro(4) }} € · arrivati {{ o.qty_received|qta }}</option>{% endfor %}</select>
+              {% elif r.po_line %}<a href="{{ url_for('mm.purchase_order', po_id=r.po_line.po_id) }}">{{ r.po_line.po.doc_number }}</a> · {{ r.po_line.material.code }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <noscript>{% if aperta %}<button class="btn btn-ghost">Salva collegamenti</button>{% endif %}</noscript>
+    </form>
+  </div>
+</div>
+{% if aperta %}
+<div class="card">
+  <div class="card-header">Decisione</div>
+  <div class="card-body">
+    {% if differenze and not current_user.puo_forzare %}<p style="margin-top:0;">Non torna con l'ordine: può approvarla solo la direzione.</p>{% endif %}
+    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if not differenze or current_user.puo_forzare %}
+      <div class="form-group" style="margin-bottom:10px;"><label for="motivo">{{ 'Perché la approvi o la respingi' if differenze else 'Motivo (serve solo per respingere)' }}</label><input name="motivo" id="motivo" maxlength="500"></div>
+      <div class="btn-row"><button class="btn btn-success" formaction="{{ url_for('.approva', invoice_id=inv.id) }}">{{ 'Approva lo stesso' if differenze else 'Approva' }}</button>
+      {% else %}<div class="form-group" style="margin-bottom:10px;"><label for="motivo">Perché la respingi</label><input name="motivo" id="motivo" maxlength="500"></div><div class="btn-row">{% endif %}
+        <button class="btn btn-danger" formaction="{{ url_for('.respingi', invoice_id=inv.id) }}">Respingi</button></div>
+    </form>
+  </div>
+</div>
+{% elif inv.stato == 'respinta' or inv.ledger_stato in ('', 'respinta') %}
+<form method="POST" action="{{ url_for('.riapri', invoice_id=inv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost" type="submit">Riapri la verifica</button></form>
+{% endif %}
+{% endblock %}

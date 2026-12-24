@@ -159,3 +159,6 @@ table.masterledger-table .td-num { text-align: right; font-family: monospace; }
 .status-paid { background: rgba(40,167,69,.2); color: #7ee2a8; }
 
 .empty-state { text-align: center; padding: 30px; color: var(--ml-label); font-size: 13px; }
+
+/* Campi dentro le tabelle: stessi colori dei moduli */
+td input, td select { background: var(--ml-bg); color: var(--ml-text); border: 1px solid var(--ml-border); border-radius: 4px; padding: 6px; }

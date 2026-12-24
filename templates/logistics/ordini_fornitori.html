@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Ordini Fornitore — Cards{% endblock %}
+{% block title %}Consegne{% endblock %}
 {% block content %}
 <style>
   .ml-topbar { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
@@ -43,19 +43,9 @@
 </style>
 
 <div class="card">
-  <div class="card-header">📥 Ordini Fornitore — Officina Interna <span class="tx-code">solo materiali IronProduction, esclusi quelli già fatturati</span></div>
+  <div class="card-header">🚚 Consegne dai fornitori</div>
   <div class="card-body">
-    <div class="info-box" style="margin-bottom:14px;">
-      <strong>Solo gli acquisti per l'officina interna</strong> (ferro per lavorazioni, filo di saldatura,
-      DPI/scarpe antinfortunistiche per gli operai, consumabili...) — quello che poi finisce in
-      <strong>IronProduction</strong>. Gli acquisti di prodotti finiti da rivendere così come sono (es. cartelli
-      stradali, destinati a <strong>MasterLogistic-WMS</strong>) NON compaiono qui apposta: hanno già il loro
-      tabellone dentro WMS stesso, ripeterlo qui sarebbe doppio. La destinazione di ogni articolo si imposta in
-      Anagrafica Articoli (<em>Destinazione acquisto</em>).
-    </div>
-    <div class="theory-note">DA CONFERMARE/CONFERMATO è un flag manuale (conferma del fornitore); IN ARRIVO/EVASI guardano
-      le quantità ricevute reali (EM); DA RITIRARE compare quando hai impostato "Ritiriamo noi" e l'ordine è confermato
-      ma non ancora ricevuto. Trascina le card per riordinare, clicca sul tag di stato per confermare l'ordine.</div>
+    <div class="theory-note">Clicca sullo stato quando il fornitore conferma, e sulla data per segnare la consegna. Trascina le schede per metterle in ordine di urgenza.</div>
 
     <div class="ml-topbar">
       <div class="ml-filtri">
@@ -76,7 +66,7 @@
            data-stato="{{ c.stato }}"
            data-fornitore="{{ (c.ordine.party.name if c.ordine.party else '') | lower }}">
         <div class="ml-mc-cliente"><span class="ml-mc-prio">#{{ loop.index }}</span>{{ c.ordine.party.name if c.ordine.party else '—' }}</div>
-        <div class="ml-mc-doc">{{ c.ordine.doc_number }}</div>
+        <div class="ml-mc-doc"><a href="{{ url_for('mm.purchase_order', po_id=c.ordine.id) }}" style="color:inherit;">{{ c.ordine.doc_number }}</a></div>
         <div class="ml-mc-bar"><div class="ml-mc-bar-fill" style="width: {{ c.perc }}%;"></div></div>
         <div class="ml-mc-badges">
           <span class="ml-badge-perc">📥 {{ c.perc }}% ric.</span>
@@ -103,7 +93,7 @@
         </select>
         <div class="ml-mc-articoli">
           {% for l in c.ordine.lines %}
-          <div class="ml-mc-art-row"><span>{{ l.material.code }}</span><span>{{ "%.0f"|format(l.qty_received or 0) }} / {{ "%.0f"|format(l.qty) }}</span></div>
+          <div class="ml-mc-art-row"><span>{{ l.material.code }}</span><span>{{ l.qty_received|qta }} / {{ l.qty|qta }}</span></div>
           {% endfor %}
         </div>
       </div>
@@ -115,6 +105,7 @@
 </div>
 
 <script>
+const CSRF = {'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content};
 function mlFiltra(stato, btn) {
   document.querySelectorAll('.ml-filtri .ml-filtro-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -129,18 +120,18 @@ function mlCerca(q) {
   });
 }
 function mlConferma(id, el) {
-  fetch(`/logistics/ordini-fornitori/${id}/conferma`, {method: 'POST'})
+  fetch(`/logistics/ordini-fornitori/${id}/conferma`, {method: 'POST', headers: CSRF})
     .then(r => r.json()).then(() => location.reload());
 }
 function mlRitiro(id, valore) {
-  fetch(`/logistics/ordini-fornitori/${id}/ritiro`, {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({pickup_mode: valore})})
+  fetch(`/logistics/ordini-fornitori/${id}/ritiro`, {method: 'POST', headers: {...CSRF, 'Content-Type':'application/json'}, body: JSON.stringify({pickup_mode: valore})})
     .then(r => r.json()).then(() => location.reload());
 }
 function mlData(tipo, id, el) {
   const attuale = el.textContent.trim().replace('📅','').trim();
   const nuova = prompt('Data di consegna/ritiro concordata (gg/mm/aaaa) — vuoto per rimuovere:', attuale === 'imposta data' ? '' : attuale);
   if (nuova === null) return;
-  fetch(`/logistics/ordini-fornitori/${id}/consegna`, {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({data: nuova})})
+  fetch(`/logistics/ordini-fornitori/${id}/consegna`, {method: 'POST', headers: {...CSRF, 'Content-Type':'application/json'}, body: JSON.stringify({data: nuova})})
     .then(r => r.json()).then(() => location.reload());
 }
 let mlDragEl = null;
@@ -149,7 +140,7 @@ document.querySelectorAll('#ml-cards-fornitore .ml-mini-card').forEach(card => {
   card.addEventListener('dragend', () => {
     card.classList.remove('dragging');
     const ids = Array.from(document.querySelectorAll('#ml-cards-fornitore .ml-mini-card')).map(c => c.dataset.id);
-    fetch('/logistics/ordini-fornitori/riordina', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids})});
+    fetch('/logistics/ordini-fornitori/riordina', {method:'POST', headers: {...CSRF, 'Content-Type':'application/json'}, body: JSON.stringify({ids})});
   });
   card.addEventListener('dragover', e => {
     e.preventDefault();

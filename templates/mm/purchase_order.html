@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "mm/_stato.html" import stato_ordine %}
+{% block title %}Ordine {{ po.doc_number }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">📦 Ordine {{ po.doc_number }} · {{ po.party.name if po.party else '—' }} {{ stato_ordine(po) }}</div>
+  <div class="card-body" style="overflow-x:auto;">
+    <p style="margin-top:0;">Del {{ po.doc_date.strftime('%d/%m/%Y') }}{% if po.delivery_due_date %} · consegna {{ po.delivery_due_date.strftime('%d/%m/%Y') }}{% endif %}{% if po.note %} · {{ po.note }}{% endif %}</p>
+    <table class="masterledger-table">
+      <thead><tr><th>Articolo</th><th class="td-num">Prezzo €</th><th class="td-num">Ordinato</th><th class="td-num">Arrivato</th><th class="td-num">Fatturato</th></tr></thead>
+      <tbody>{% for r in po.lines %}<tr><td><span class="mono fw-bold">{{ r.material.code }}</span> {{ r.material.description }}</td><td class="td-num">{{ r.price|euro(4) }}</td>
+        <td class="td-num">{{ r.qty|qta }} {{ r.material.uom }}</td><td class="td-num">{{ r.qty_received|qta }}</td><td class="td-num">{{ r.qty_invoiced|qta }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p>Totale netto <strong>{{ po.total_net|euro }} €</strong></p>
+    {% if entrate %}<p>Entrate merci: {% for g in entrate %}{{ g.doc_number }} del {{ g.doc_date.strftime('%d/%m/%Y') }}{{ ' (annullata)' if g.is_reversed }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if fatture %}<p>Fatture: {% for f in fatture %}<a href="{{ url_for('fatture.dettaglio', invoice_id=f.id) }}">{{ f.numero }}</a> ({{ {'da_verificare': 'da verificare', 'approvata': 'approvata', 'respinta': 'respinta'}[f.stato] }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    <div class="btn-row">
+      {% if po.status in ('aperto', 'parz. ricevuto') %}<a class="btn btn-primary" href="{{ url_for('.goods_receipts', ordine=po.id) }}">Registra merce arrivata</a>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('.purchase_orders') }}">Tutti gli ordini</a>
+      {% if not entrate and not fatture %}<form method="POST" action="{{ url_for('.purchase_order_elimina', po_id=po.id) }}" onsubmit="return confirm('Eliminare l\'ordine {{ po.doc_number }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Elimina</button></form>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

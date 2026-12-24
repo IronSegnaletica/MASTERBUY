@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Scegli l'azienda{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header"><span>🏢</span> In quale azienda lavori?</div>
+  <div class="card-body">
+    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ destinazione }}">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px;">
+        {% for a in aziende %}
+        <button type="submit" name="company_id" value="{{ a.id }}" class="btn btn-ghost" style="text-align:left; padding:18px; display:block; {{ 'border-color:var(--ml-orange);' if azienda_corrente and azienda_corrente.id == a.id }}">
+          <span style="display:block; font-size:17px; font-weight:700;">{{ a.name }}</span>
+          <span style="display:block; margin-top:6px; font-weight:400;">P.IVA {{ a.piva or 'da completare' }}</span>
+          <span style="display:block; margin-top:6px; font-weight:400;">{{ da_verificare.get(a.id, 0) }} fatture da verificare</span>
+        </button>
+        {% endfor %}
+      </div>
+      <p style="margin:18px 0 8px;">Ogni azienda ha i suoi ordini, le sue entrate merci e le sue fatture. Puoi cambiarla in ogni momento dalla barra in alto.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

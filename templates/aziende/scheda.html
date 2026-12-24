@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Azienda{% endblock %}
+{% macro campo(nome, etichetta, max, obbligatorio=false) %}
+<div class="form-group"><label for="{{ nome }}">{{ etichetta }}{% if obbligatorio %} <span class="req">*</span>{% endif %}</label>
+  <input type="text" name="{{ nome }}" id="{{ nome }}" maxlength="{{ max }}" value="{{ request.form.get(nome, azienda[nome] or '') }}" {{ 'required' if obbligatorio }}></div>
+{% endmacro %}
+{% block content %}
+<div class="card">
+  <div class="card-header"><span>🏢</span> {{ 'Nuova azienda' if nuova else azienda.name }}</div>
+  <div class="card-body">
+    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        {% if nuova %}<div class="form-group"><label for="code">Codice, poi non si cambia più <span class="req">*</span></label><input type="text" name="code" id="code" maxlength="10" value="{{ request.form.get('code', '') }}" required></div>
+        {% else %}<div class="form-group"><label>Codice</label><div class="mono" style="padding:8px 0;">{{ azienda.code }}</div></div>{% endif %}
+        {{ campo('name', 'Ragione sociale', 120, true) }}
+        {{ campo('piva', 'Partita IVA', 13, true) }}{{ campo('codice_fiscale', 'Codice fiscale, se diverso', 16) }}
+        {{ campo('indirizzo', 'Indirizzo', 200) }}{{ campo('cap', 'CAP', 5) }}
+        {{ campo('comune', 'Comune', 100) }}{{ campo('provincia', 'Provincia', 2) }}
+        {{ campo('regime_fiscale', 'Regime fiscale', 4) }}{{ campo('codice_destinatario', 'Codice destinatario SdI', 7) }}
+        {{ campo('pec_destinatario', 'PEC', 120) }}{{ campo('iban', 'IBAN', 34) }}
+        {% if not nuova %}<div class="form-group"><label for="active">Stato</label><select name="active" id="active"><option value="1" {{ 'selected' if azienda.active }}>Attiva</option><option value="0" {{ 'selected' if not azienda.active }}>Disattivata</option></select></div>{% endif %}
+      </div>
+      <div class="btn-row" style="margin-top:14px;"><button class="btn btn-primary" type="submit">Salva</button><a class="btn btn-ghost" href="{{ url_for('.lista') }}">Annulla</a></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

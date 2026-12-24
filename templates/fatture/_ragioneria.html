@@ -1,0 +1,4 @@
+{% macro ragioneria(f) %}{% if f.ledger_stato == 'registrata' %}<span class="status-badge status-paid">REGISTRATA {{ f.ledger_documento or '' }}</span>
+{%- elif f.ledger_stato == 'da_registrare' %}<span class="status-badge status-open">DA REGISTRARE</span>
+{%- elif f.ledger_stato == 'respinta' %}<span class="color-red fw-bold">Respinta dalla ragioneria</span>
+{%- else %}<span class="status-badge status-open">DA INVIARE</span>{% endif %}{% endmacro %}

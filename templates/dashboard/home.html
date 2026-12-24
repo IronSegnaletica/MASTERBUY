@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card">
-  <div class="card-header"><span>🛒</span> Acquisti — Panoramica</div>
-  <div class="card-body"><div class="form-grid">
-    {% for nome, n, pagina in numeri %}
-    <a href="{{ url_for(pagina) }}" style="text-decoration:none;">
-      <div style="font-size:11px; color:var(--ml-label); text-transform:uppercase;">{{ nome }}</div>
-      <div style="font-size:22px; font-weight:700; color:var(--ml-blue-dark);">{{ n }}</div>
+  <div class="card-header"><span>🛒</span> Acquisti di {{ azienda_corrente.name }}</div>
+  <div class="card-body"><div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px;">
+    {% for nome, n, indirizzo in numeri %}
+    <a href="{{ indirizzo }}" class="btn btn-ghost" style="text-align:left; padding:16px; text-decoration:none;">
+      <span style="display:block; font-size:26px; font-weight:700; {{ 'color:var(--ml-orange);' if n and loop.index0 in (0, 1, 2) }}">{{ n }}</span>
+      <span style="display:block; margin-top:4px; font-weight:400;">{{ nome }}</span>
     </a>
     {% endfor %}
   </div></div>

@@ -35,7 +35,7 @@ def _base_url():
     if not url:
         raise IronProductionError(
             "IRONPRODUCTION_URL non configurato. Aggiungilo nelle variabili d'ambiente "
-            "(su Railway: Variables) per collegare MasterLedger a IronProduction."
+            "(su Railway: Variables) per collegare MasterBuy a IronProduction."
         )
     return url
 
