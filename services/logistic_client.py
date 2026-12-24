@@ -20,7 +20,7 @@ def _base_url():
     return url
 
 
-def get_magazzino(timeout=8):
+def get_magazzino(timeout=25):
     """
     Ritorna l'intera giacenza da MasterLogistic-WMS: {sku: {stock, ordinati,
     impegnato, dispo_netta, scorta_minima, stato_scorta, ...}}.
@@ -32,54 +32,26 @@ def get_magazzino(timeout=8):
     except requests.exceptions.RequestException as e:
         raise LogisticError(f"MasterLogistic-WMS non raggiungibile ({url}): {e}")
 
-    dati = resp.json()
-    if isinstance(dati, dict) and "__errore__" in dati:
+    try:
+        dati = resp.json()
+    except ValueError:
+        dati = None
+    if not isinstance(dati, dict):
+        raise LogisticError("MasterLogistic-WMS ha risposto in un formato inatteso.")
+    if "__errore__" in dati:
         raise LogisticError(f"MasterLogistic-WMS ha risposto con un errore: {dati['__errore__']}")
     return dati
 
 
-def get_stock(sku, timeout=8):
-    """
-    Ritorna il dict di giacenza per UN sku (vedi get_magazzino per i campi),
-    oppure None se lo sku non esiste in MasterLogistic-WMS.
-    """
-    magazzino = get_magazzino(timeout=timeout)
-    return magazzino.get(sku)
-
-
-def get_bom(sku, timeout=8):
-    """
-    Ritorna la distinta base (primo livello) per lo sku dato: lista di
-    {codice_figlio, quantita, desc_figlio, stock_figlio, livello, note}.
-    Lista vuota se lo sku non ha una distinta base registrata.
-    """
-    url = f"{_base_url()}/api/distinta_base"
+def get_lista_fabbisogni(timeout=25):
+    """Articoli con ordini clienti o sotto scorta: esistenza, ordinato, e per
+    ogni cliente quantità e data, con le distinte base già esplose."""
+    url = f"{_base_url()}/api/lista_fabbisogni"
     try:
-        resp = requests.get(url, timeout=timeout)
+        resp = requests.get(url, params={"tutti": "1"}, timeout=timeout)
         resp.raise_for_status()
+        return [r for r in resp.json()["righe"] if r.get("codice")]
     except requests.exceptions.RequestException as e:
-        raise LogisticError(f"MasterLogistic-WMS non raggiungibile ({url}): {e}")
-
-    dati = resp.json()
-    voce = dati.get(sku)
-    if not voce:
-        return []
-    return voce.get("figli", [])
-
-
-def get_fabbisogni_acquisto(timeout=8):
-    """Ritorna solo i materiali WMS con fabbisogno di acquisto positivo."""
-    magazzino = get_magazzino(timeout=timeout)
-    if not isinstance(magazzino, dict):
-        raise LogisticError("Risposta magazzino WMS non valida.")
-    needs = []
-    for sku, row in magazzino.items():
-        if not isinstance(row, dict):
-            continue
-        try:
-            qty = float(row.get("fabbisogno_netto", 0) or 0)
-        except (TypeError, ValueError):
-            continue
-        if qty > 0:
-            needs.append({"sku": sku, **row, "fabbisogno_netto": qty})
-    return sorted(needs, key=lambda r: (r.get("stato_scorta") != "esaurito", r["sku"]))
+        raise LogisticError(f"MasterLogistic-WMS non raggiungibile: {e}")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise LogisticError("MasterLogistic-WMS ha risposto in un formato inatteso.")

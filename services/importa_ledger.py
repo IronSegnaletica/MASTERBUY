@@ -64,7 +64,8 @@ def _copia(leggi):
     soggetti = {r["id"]: crea(EconomicSubject, r, is_supplier=True, payment_term=termini.get(r["payment_term_id"]))
                 for r in leggi("economic_subjects") if r["is_supplier"] or r["id"] in usati}
     articoli = {r["id"]: crea(Material, r) for r in leggi("materials")}
-    ordini = {r["id"]: crea(PurchaseOrder, r, company=aziende.get(r["company_id"]), party=soggetti.get(r["economic_subject_id"]))
+    ordini = {r["id"]: crea(PurchaseOrder, r, company=aziende.get(r["company_id"]), party=soggetti.get(r["economic_subject_id"]),
+                        promised_date=r.get("delivery_due_date") if r.get("confirmed") else None)
               for r in ordini_l}
     righe = {r["id"]: crea(PurchaseOrderLine, r, po=ordini[r["po_id"]], material=articoli[r["material_id"]],
                            qty_invoiced_prior=r["qty_invoiced"] or 0) for r in righe_l}

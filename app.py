@@ -36,6 +36,7 @@ def create_app(config_class=Config):
     from blueprints.dashboard.routes import dashboard_bp
     from blueprints.mm.routes import mm_bp
     from blueprints.fatture.routes import fatture_bp
+    from blueprints.approvvigionamento.routes import api_bp, approvvigionamento_bp
     from blueprints.aziende.routes import aziende_bp
     from blueprints.utenti.routes import utenti_bp
     from blueprints.materials.routes import materials_bp
@@ -46,6 +47,8 @@ def create_app(config_class=Config):
     app.register_blueprint(dashboard_bp, url_prefix="/")
     app.register_blueprint(mm_bp, url_prefix="/mm")
     app.register_blueprint(fatture_bp, url_prefix="/fatture")
+    app.register_blueprint(approvvigionamento_bp, url_prefix="/acquisti")
+    app.register_blueprint(api_bp)
     app.register_blueprint(aziende_bp, url_prefix="/aziende")
     app.register_blueprint(utenti_bp, url_prefix="/utenti")
     app.register_blueprint(materials_bp, url_prefix="/materials")

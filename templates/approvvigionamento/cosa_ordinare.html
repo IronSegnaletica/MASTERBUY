@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Cosa ordinare{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">🛒 Cosa ordinare per {{ azienda_corrente.name }}</div>
+  <div class="card-body">
+    {% for a in avvisi %}<div class="alert alert-warning">{{ a }}</div>{% endfor %}
+    {% if not fonte %}<div class="empty-state">Le giacenze di quest'azienda non sono collegate: gli ordini si fanno da <a href="{{ url_for('mm.purchase_orders') }}">Ordini ai fornitori</a>.</div>
+    {% elif righe %}
+    <p style="margin-top:0;">Scorta e ordini dei clienti, meno la giacenza e la merce già in arrivo. Controlla fornitore, quantità e prezzo: nasce un ordine per ogni fornitore. <a href="{{ url_for('.cosa_ordinare', aggiorna=1) }}">Aggiorna i dati</a></p>
+    <form method="POST" id="ordina"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="overflow-x:auto;"><table class="masterledger-table">
+        <thead><tr><th></th><th>Articolo</th><th>Ordinare entro</th><th class="td-num">Manca</th><th>Fornitore</th><th>Quantità</th><th>Prezzo €</th></tr></thead>
+        <tbody>{% for r in righe %}{% set i = loop.index %}
+          <tr>
+            <td><input type="checkbox" name="riga" value="{{ i }}" aria-label="Ordina {{ r.codice }}" style="padding:0;"></td>
+            <td><span class="mono fw-bold">{{ r.codice }}</span> {{ r.descrizione }}
+              <br><small style="color:var(--ml-label);">Giacenza {{ r.stock|qta }} · clienti {{ r.impegnato|qta }} · scorta {{ r.scorta|qta }}{% if r.nostri %} · in arrivo {{ r.nostri|qta }}{% endif %}{% if r.altri_ordini %} · in arrivo da ordini del magazzino {{ r.altri_ordini|qta }}{% endif %}</small>
+              {% if r.scoperti %}<br><small>Aspettano: {% for c in r.scoperti[:3] %}{{ c.cliente or c.ordine }} {{ c.qty|qta }}{% if c.data %} per il {{ c.data.strftime('%d/%m') }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% if r.scoperti|length > 3 %} e altri {{ r.scoperti|length - 3 }}{% endif %}</small>{% endif %}
+              <input type="hidden" name="codice_{{ i }}" value="{{ r.codice }}"><input type="hidden" name="descrizione_{{ i }}" value="{{ r.descrizione }}"><input type="hidden" name="um_{{ i }}" value="{{ r.um }}"><input type="hidden" name="serve_{{ i }}" value="{{ r.serve.isoformat() if r.serve }}"></td>
+            <td>{% if r.entro %}<span class="fw-bold {{ 'color-red' if r.ritardo }}">{{ r.entro.strftime('%d/%m/%Y') }}{{ ', già in ritardo' if r.ritardo }}</span><br><small>{{ r.giorni }} giorni, {{ r.da_dove }}</small>
+              {% elif r.serve %}<span class="{{ 'color-red fw-bold' if r.ritardo }}">Al cliente il {{ r.serve.strftime('%d/%m/%Y') }}</span><br><small>tempo del fornitore non noto</small>
+              {% elif r.scoperti %}Cliente senza data{% else %}Solo scorta{% endif %}</td>
+            <td class="td-num">{{ r.manca|qta }} {{ r.um }}</td>
+            <td><select name="fornitore_{{ i }}" aria-label="Fornitore di {{ r.codice }}" style="max-width:190px;"><option value="">— scegli —</option>{% for f in fornitori %}<option value="{{ f.id }}" {{ 'selected' if r.fornitore and r.fornitore.id == f.id }}>{{ f.name }}</option>{% endfor %}</select>
+              {% if not r.fornitore and r.fornitore_nome and r.fornitore_nome != 'N/D' %}<br><small>Nel magazzino: {{ r.fornitore_nome }}</small>{% endif %}</td>
+            <td><input inputmode="decimal" name="qty_{{ i }}" value="{{ r.proposta|qta }}" aria-label="Quantità di {{ r.codice }}" style="width:80px;">{% if r.proposta > r.manca %}<br><small>lotto</small>{% endif %}</td>
+            <td><input inputmode="decimal" name="prezzo_{{ i }}" value="{{ r.prezzo|qta if r.prezzo }}" aria-label="Prezzo di {{ r.codice }}" style="width:80px;"></td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <div class="btn-row"><button class="btn btn-primary" type="submit">Crea ordini</button></div>
+    </form>
+    {% elif not errore %}<div class="empty-state">Non manca niente: giacenze e ordini in arrivo coprono clienti e scorte.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -6,18 +6,18 @@ blueprints/fatture; la contabilità si fa in MasterLedger.
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from extensions import db
 from models import (DocumentSequence, EconomicSubject, GoodsReceipt, GoodsReceiptLine, Material, PurchaseOrder,
                     PurchaseOrderLine, RequestForQuotation, RfqDelivery, SupplierInvoice, SupplierInvoiceLine,
                     SupplierQuotation)
+from services import approvvigionamento
 from services.azienda_corrente import get_azienda_corrente
 from services.castelletto import esposizione_fornitore
 from services.fatture import numero_it
 from services.ironproduction_client import IronProductionError, carica_magazzino_produzione
-from services.logistic_client import LogisticError, get_fabbisogni_acquisto
 from services.rfq_delivery import RfqDeliveryError, send_rfq_email
 
 mm_bp = Blueprint("mm", __name__, template_folder="../../templates/mm")
@@ -251,11 +251,10 @@ def goods_receipt_annulla(receipt_id):
 
 
 # ── Richieste di offerta ────────────────────────────────────────
-def _usa_wms():
-    """Il fabbisogno del WMS riguarda una sola azienda."""
-    azienda = get_azienda_corrente()
-    return bool(current_app.config["MASTERLOGISTIC_URL"] and azienda
-                and azienda.code == current_app.config["MASTERLOGISTIC_AZIENDA"])
+def _fabbisogni():
+    """(righe da comprare, avviso) al netto degli ordini già fatti qui."""
+    dati = approvvigionamento.calcola(get_azienda_corrente())
+    return [r for r in dati["righe"] if r["manca"]], " ".join(dati["avvisi"])
 
 
 @mm_bp.route("/rfq", methods=["GET", "POST"])
@@ -279,17 +278,9 @@ def rfqs():
             db.session.rollback()
             flash(str(e), "danger")
         return redirect(url_for(".rfqs"))
-    fabbisogni, errore = [], None
-    if _usa_wms():
-        try:
-            fabbisogni = get_fabbisogni_acquisto()
-        except LogisticError as e:
-            errore = str(e)
-    articoli = {m.code.strip().upper(): m for m in Material.query.filter_by(active=True)}
-    for riga in fabbisogni:
-        riga["material"] = articoli.get(str(riga["sku"]).strip().upper())
+    fabbisogni, avviso = _fabbisogni()
     return render_template("mm/rfqs.html", rfqs=RequestForQuotation.query.order_by(RequestForQuotation.id.desc()).all(),
-                           vendors=_fornitori(), usa_wms=_usa_wms(), wms_needs=fabbisogni, wms_error=errore)
+                           vendors=_fornitori(), usa_wms=approvvigionamento.fonte(get_azienda_corrente()), wms_needs=fabbisogni, wms_error=avviso)
 
 
 @mm_bp.route('/rfq/<int:rfq_id>/elimina', methods=['POST'])
@@ -314,39 +305,33 @@ def rfq_elimina(rfq_id):
 @login_required
 def rfq_from_wms_needs():
     """Crea RFQ dai fabbisogni correnti WMS e le inoltra ai fornitori selezionati."""
-    if not _usa_wms():
-        return redirect(url_for('mm.rfqs'))
     vendor_ids = request.form.getlist('vendor_ids', type=int)
     requested = request.form.getlist('sku')
     quantities = request.form
     if not requested:
-        flash('Seleziona almeno un fabbisogno WMS.', 'danger'); return redirect(url_for('mm.rfqs'))
+        flash('Seleziona almeno un articolo.', 'danger'); return redirect(url_for('mm.rfqs'))
     if not vendor_ids:
         flash('Seleziona almeno un fornitore destinatario.', 'danger'); return redirect(url_for('mm.rfqs'))
     vendors = EconomicSubject.query.filter(EconomicSubject.id.in_(vendor_ids), EconomicSubject.active.is_(True), EconomicSubject.is_supplier.is_(True)).all()
     if not vendors:
         flash('I fornitori selezionati non sono validi.', 'danger'); return redirect(url_for('mm.rfqs'))
-    try:
-        current = {str(x['sku']): x for x in get_fabbisogni_acquisto()}
-    except LogisticError as e:
-        flash(f"MasterLogistic-WMS non raggiungibile: {e}", "danger")
-        return redirect(url_for('mm.rfqs'))
-    materials = {m.code.strip().upper(): m for m in Material.query.filter_by(active=True).all()}
+    current = {r['codice']: r for r in _fabbisogni()[0]}
     created, sent, failed, skipped = [], 0, [], []
     azienda = get_azienda_corrente()
     try:
         for sku in requested:
             row = current.get(sku)
-            mat = materials.get(str(sku).strip().upper())
+            mat = row['material'] if row else None
             if not row or not mat:
                 skipped.append(sku); continue
-            qty = Decimal(str(quantities.get('qty_' + sku, row['fabbisogno_netto'])).replace(',', '.'))
+            qty = Decimal(str(quantities.get('qty_' + sku, row['proposta'])).replace(',', '.'))
             if qty <= 0: continue
             rfq = RequestForQuotation(
                 rfq_number=DocumentSequence.next_number('RFQ', '35', company_id=azienda.id),
                 material_id=mat.id, qty=qty, company_id=azienda.id,
-                notes=(f'Generata dal fabbisogno: giacenza {row.get("stock", 0)}, '
-                      f'impegnato su ordini {row.get("impegnato", 0)}, in arrivo {row.get("in_arrivo", 0)}.'),
+                required_date=row['serve'],
+                notes=f"Dal fabbisogno: giacenza {numero_it(row['stock'])}, impegnato {numero_it(row['impegnato'])}, "
+                      f"in arrivo {numero_it(row['altri_ordini'] + row['nostri'])}.",
                 created_by_id=current_user.id)
             db.session.add(rfq); db.session.flush(); created.append(rfq)
             successful = False
@@ -362,8 +347,8 @@ def rfq_from_wms_needs():
         db.session.commit()
     except (InvalidOperation, ValueError) as exc:
         db.session.rollback(); flash(f'RFQ non create: {exc}', 'danger'); return redirect(url_for('mm.rfqs'))
-    if created: flash(f'Create {len(created)} RFQ dal fabbisogno WMS; inoltri riusciti: {sent}.', 'success')
-    if skipped: flash('Articoli WMS che mancano in anagrafica: ' + ', '.join(skipped), 'warning')
+    if created: flash(f'Create {len(created)} richieste dal fabbisogno; e-mail inviate: {sent}.', 'success')
+    if skipped: flash('Articoli che mancano in anagrafica: ' + ', '.join(skipped), 'warning')
     if failed: flash('Inoltro da riesaminare: ' + ', '.join(failed), 'warning')
     return redirect(url_for('mm.rfqs'))
 

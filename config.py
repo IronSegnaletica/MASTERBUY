@@ -62,6 +62,13 @@ class Config:
     LEDGER_URL = os.environ.get("LEDGER_URL", "").rstrip("/")
     LEDGER_API_TOKEN = os.environ.get("LEDGER_API_TOKEN", "")
 
+    # SalesFlow: scorte, lotti e tempi degli articoli. SALESFLOW_API_TOKEN è lo
+    # stesso valore di ACQUISTI_API_TOKEN in SalesFlow.
+    SALESFLOW_URL = os.environ.get("SALESFLOW_URL", "").rstrip("/")
+    SALESFLOW_API_TOKEN = os.environ.get("SALESFLOW_API_TOKEN", "").strip()
+    # Chiave con cui MasterLogistic legge gli ordini aperti (là MASTERBUY_API_TOKEN).
+    ORDINI_API_TOKEN = os.environ.get("ORDINI_API_TOKEN", "").strip()
+
     # URL base del servizio MasterLogistic-WMS (fonte di verità per le giacenze).
     # Es. https://masterlogistic-wms-production.up.railway.app — SENZA slash finale.
     # Se assente, tutte le operazioni che leggono/scrivono giacenza restano bloccate
@@ -78,6 +85,7 @@ class Config:
     # anche lato IronProduction (header X-API-Key) — a differenza di
     # MasterLogistic-WMS, qui l'autenticazione va prevista fin dall'inizio.
     IRONPRODUCTION_URL = os.environ.get("IRONPRODUCTION_URL", "").rstrip("/")
+    IRONPRODUCTION_WOOD_AZIENDA = os.environ.get("IRONPRODUCTION_WOOD_AZIENDA", "IRWD")  # l'azienda del modulo Wood
     IRONPRODUCTION_API_KEY = os.environ.get("IRONPRODUCTION_API_KEY", "")
 
     # Canale di inoltro RFQ: configura questi valori nell'ambiente di produzione.

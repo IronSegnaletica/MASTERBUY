@@ -249,7 +249,7 @@ def test_ragioneria_spenta_la_fattura_resta_da_inviare(login, ragioneria):
 # ── Accessi ─────────────────────────────────────────────────────
 @pytest.mark.parametrize("path", ["/", "/mm/rfq", "/mm/purchase-orders", "/mm/goods-receipts", "/fatture/", "/fatture/?stato=approvata",
                                   "/fatture/?stato=respinta", "/materials/", "/soggetti-economici/", "/soggetti-economici/termini-pagamento",
-                                  "/logistics/magazzino", "/logistics/magazzino-wood", "/logistics/ordini-fornitori", "/aziende/",
+                                  "/logistics/magazzino-wood", "/logistics/ordini-fornitori", "/acquisti/cosa-ordinare", "/acquisti/ritardi", "/aziende/",
                                   "/aziende/nuova", "/utenti/", "/auth/password"])
 def test_ogni_pagina_si_apre_e_senza_accesso_no(app, login, path):
     assert login.get(path).status_code == 200
