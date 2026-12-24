@@ -30,6 +30,9 @@
 <div id="layout">
   <nav id="sidebar">
     <a class="sidebar-link {{ 'active' if request.endpoint in ['dashboard.home'] }}" href="{{ url_for('dashboard.home') }}">🏠 Home</a>
+    <div class="sidebar-title">Pianificazione</div>
+    <a class="sidebar-link {{ 'active' if request.endpoint == 'approvvigionamento.cosa_ordinare' }}" href="{{ url_for('approvvigionamento.cosa_ordinare') }}">🛒 Cosa ordinare</a>
+    <a class="sidebar-link {{ 'active' if request.endpoint == 'approvvigionamento.ritardi' }}" href="{{ url_for('approvvigionamento.ritardi') }}">⏰ Ritardi e fornitori</a>
     <div class="sidebar-title">Ordini</div>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.rfqs'] }}" href="{{ url_for('mm.rfqs') }}">📨 Richieste di offerta</a>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.purchase_orders', 'mm.purchase_order'] }}" href="{{ url_for('mm.purchase_orders') }}">📦 Ordini ai fornitori</a>
@@ -37,10 +40,7 @@
     <a class="sidebar-link {{ 'active' if request.endpoint in ['mm.goods_receipts'] }}" href="{{ url_for('mm.goods_receipts') }}">📥 Entrata merci</a>
     <div class="sidebar-title">Fatture</div>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['fatture.lista', 'fatture.dettaglio'] }}" href="{{ url_for('fatture.lista') }}">🧾 Fatture in arrivo</a>
-    {% if config.MASTERLOGISTIC_URL or config.IRONPRODUCTION_URL %}<div class="sidebar-title">Magazzino</div>{% endif %}
-    {% if config.MASTERLOGISTIC_URL %}
-    <a class="sidebar-link {{ 'active' if request.endpoint in ['logistics.magazzino'] }}" href="{{ url_for('logistics.magazzino') }}">📊 Fabbisogno</a>
-    {% endif %}
+    {% if config.IRONPRODUCTION_URL %}<div class="sidebar-title">Magazzino</div>{% endif %}
     {% if config.IRONPRODUCTION_URL %}
     <a class="sidebar-link {{ 'active' if request.endpoint in ['logistics.magazzino_wood'] }}" href="{{ url_for('logistics.magazzino_wood') }}">🏭 Magazzino Iron Wood</a>
     {% endif %}

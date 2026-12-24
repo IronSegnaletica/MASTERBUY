@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Ritardi e fornitori{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">⏰ Merce da ricevere</div>
+  <div class="card-body" style="overflow-x:auto;">
+    {% for a in avvisi %}<div class="alert alert-warning">{{ a }}</div>{% endfor %}
+    {% if righe %}
+    <table class="masterledger-table">
+      <thead><tr><th>Situazione</th><th>Consegna</th><th>Fornitore</th><th>Articolo</th><th class="td-num">Da ricevere</th><th>Clienti che la aspettano</th></tr></thead>
+      <tbody>{% for r in righe %}{% set o = r.riga.po %}
+        <tr><td><span class="fw-bold {{ 'color-red' if r.peso < 2 else 'color-green' if r.peso == 4 }}">{{ r.stato }}</span></td>
+          <td>{{ r.arrivo.strftime('%d/%m/%Y') if r.arrivo else '—' }}{% if o.promised_date and r.arrivo and o.promised_date != r.arrivo %}<br><small>promessa il {{ o.promised_date.strftime('%d/%m/%Y') }}</small>{% endif %}</td>
+          <td>{{ o.party.name if o.party else '—' }}<br><a class="mono" href="{{ url_for('mm.purchase_order', po_id=o.id) }}">{{ o.doc_number }}</a></td>
+          <td><span class="mono fw-bold">{{ r.riga.material.code }}</span> {{ r.riga.material.description }}</td>
+          <td class="td-num">{{ (r.riga.qty - r.riga.qty_received)|qta }} {{ r.riga.material.uom }}</td>
+          <td>{% for c in r.clienti[:4] %}{{ c.cliente or c.ordine }} {{ c.qty|qta }}{% if c.data %} per il {{ c.data.strftime('%d/%m') }}{% endif %}{{ '; ' if not loop.last }}{% else %}—{% endfor %}{% if r.clienti|length > 4 %} e altri {{ r.clienti|length - 4 }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <p>Data e conferma del fornitore si segnano in <a href="{{ url_for('logistics.ordini_fornitori') }}">Consegne</a>.</p>
+    {% else %}<div class="empty-state">Nessuna merce da ricevere.</div>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">🤝 Come lavorano i fornitori</div>
+  <div class="card-body" style="overflow-x:auto;">
+    {% if pagella %}
+    <table class="masterledger-table">
+      <thead><tr><th>Fornitore</th><th class="td-num">Consegne</th><th class="td-num">Tempo tipico</th><th class="td-num">Puntualità</th><th class="td-num">Ritardo medio</th><th class="td-num">Fatture che non tornavano</th></tr></thead>
+      <tbody>{% for v in pagella %}
+        <tr><td>{{ v.fornitore.name }}</td><td class="td-num">{{ v.giorni|length }}</td><td class="td-num">{{ v.tempo ~ ' giorni' if v.tempo is not none else '—' }}</td>
+          <td class="td-num {{ 'color-red fw-bold' if v.puntualita is not none and v.puntualita < 80 }}">{{ v.puntualita ~ '% (' ~ v.puntuali ~ ' su ' ~ v.con_data ~ ')' if v.puntualita is not none else '—' }}</td>
+          <td class="td-num">{{ v.ritardo_medio ~ ' giorni' if v.ritardo_medio else '—' }}</td><td class="td-num">{{ v.storte ~ ' su ' ~ v.fatture if v.fatture else '—' }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <p style="margin-bottom:0;">La puntualità si misura sulla data promessa quando il fornitore ha confermato, anche se poi la consegna è stata spostata.</p>
+    {% else %}<div class="empty-state">I tempi compaiono dopo le prime consegne complete.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

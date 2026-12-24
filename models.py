@@ -298,12 +298,24 @@ class PurchaseOrder(db.Model):
     # Cruscotto Ordini Fornitore stile MasterLogistic (logistics_bp):
     delivery_due_date = db.Column(db.Date, nullable=True)   # data consegna/ritiro concordata col fornitore
     confirmed = db.Column(db.Boolean, nullable=False, default=False)  # confermato dal fornitore
+    # La data promessa quando ha confermato: resta ferma anche se poi la consegna
+    # si sposta, altrimenti ogni fornitore risulterebbe puntuale.
+    promised_date = db.Column(db.Date, nullable=True)
     pickup_mode = db.Column(db.String(20), nullable=False, default="consegnano_loro")  # consegnano_loro | ritiriamo_noi
     priority = db.Column(db.Integer, nullable=False, default=0)  # ordine manuale (drag&drop) nel cruscotto
 
     party = db.relationship("EconomicSubject")
     company = db.relationship("Company")
     lines = db.relationship("PurchaseOrderLine", backref="po", cascade="all, delete-orphan")
+
+    def segna_consegna(self, giorno):
+        self.delivery_due_date = giorno
+        if self.confirmed and self.promised_date is None:
+            self.promised_date = giorno
+
+    def segna_conferma(self, si):
+        self.confirmed = si
+        self.promised_date = self.delivery_due_date if si else None
 
     @property
     def total_net(self):

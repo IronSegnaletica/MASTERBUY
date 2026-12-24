@@ -5,10 +5,10 @@
 {% if usa_wms %}
 <div class="card">
   <h2>Fabbisogni di acquisto → inoltra richieste di preventivo</h2>
-  <p class="muted">Materiali che secondo MasterLogistic-WMS vanno ricomprati. Scegli materiali e fornitori, poi inoltra.</p>
+  <p class="muted">Quello che manca, tolti gli ordini già fatti. Scegli materiali e fornitori, poi inoltra.</p>
   {% if wms_error %}
     <p class="alert alert-warning">⚠️ {{ wms_error }}</p>
-  {% elif not wms_needs %}
+  {% endif %}{% if not wms_needs %}
     <p class="muted">Nessun fabbisogno di acquisto attuale.</p>
   {% else %}
   <form method="post" action="{{ url_for('mm.rfq_from_wms_needs') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -20,9 +20,9 @@
     <table><thead><tr><th>Seleziona</th><th>SKU</th><th>Descrizione</th><th>Giacenza</th><th>Impegnato</th><th>In arrivo</th><th>Fabbisogno netto</th><th>Quantità da chiedere</th><th>Stato anagrafica</th></tr></thead><tbody>
       {% for row in wms_needs %}
       <tr>
-        <td><input type="checkbox" name="sku" value="{{ row.sku }}" {% if row.material %}checked{% else %}disabled{% endif %}></td>
-        <td>{{ row.sku }}</td><td>{{ row.descrizione or '—' }}</td><td>{{ row.stock }}</td><td>{{ row.impegnato }}</td><td>{{ row.in_arrivo }}</td><td><strong>{{ row.fabbisogno_netto }}</strong></td>
-        <td><input name="qty_{{ row.sku }}" type="number" min="0.001" step="0.001" value="{{ row.fabbisogno_netto }}" {% if not row.material %}disabled{% endif %}></td>
+        <td><input type="checkbox" name="sku" value="{{ row.codice }}" {% if row.material %}checked{% else %}disabled{% endif %}></td>
+        <td>{{ row.codice }}</td><td>{{ row.descrizione or '—' }}</td><td>{{ row.stock|qta }}</td><td>{{ row.impegnato|qta }}</td><td>{{ (row.altri_ordini + row.nostri)|qta }}</td><td><strong>{{ row.manca|qta }}</strong></td>
+        <td><input name="qty_{{ row.codice }}" type="number" min="0.001" step="0.001" value="{{ row.proposta }}" {% if not row.material %}disabled{% endif %}></td>
         <td>{% if row.material %}<span class="badge">{{ row.material.code }} collegato</span>{% else %}<span class="badge">Manca in anagrafica</span>{% endif %}</td>
       </tr>
       {% endfor %}

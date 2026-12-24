@@ -162,3 +162,5 @@ table.masterledger-table .td-num { text-align: right; font-family: monospace; }
 
 /* Campi dentro le tabelle: stessi colori dei moduli */
 td input, td select { background: var(--ml-bg); color: var(--ml-text); border: 1px solid var(--ml-border); border-radius: 4px; padding: 6px; }
+.card:not(:has(.card-body)) { padding: 16px 20px; }
+.form-grid > label input { display: block; width: 100%; margin-top: 4px; padding: 7px; background: var(--ml-bg); color: var(--ml-text); border: 1px solid var(--ml-border); border-radius: 4px; }
