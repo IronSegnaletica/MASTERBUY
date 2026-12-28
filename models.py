@@ -24,8 +24,9 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
 
     # operatore = Acquisti: ordini, entrate merci, fatture che tornano con l'ordine
-    # direzione = in più approva le fatture che NON tornano, scrivendo il motivo
-    # commercialista = amministratore: in più utenti e aziende
+    # direzione = in più approva le fatture che NON tornano, scrivendo il motivo, e gestisce
+    #             gli utenti (mai gli amministratori)
+    # commercialista = amministratore: in più le aziende e gli altri amministratori
     role = db.Column(db.String(20), nullable=False, default="operatore")
     is_active_flag = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -62,6 +63,14 @@ class User(UserMixin, db.Model):
     @property
     def puo_forzare(self):
         return self.role in ("direzione", "commercialista")
+
+    @property
+    def gestisce_utenti(self):
+        return self.role in ("direzione", "commercialista")
+
+    def puo_gestire(self, altro):
+        """La direzione gestisce tutti tranne gli amministratori."""
+        return self.is_commercialista or (self.gestisce_utenti and not altro.is_commercialista)
 
     def __repr__(self):
         return f"<User {self.username} ({self.role})>"

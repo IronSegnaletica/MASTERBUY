@@ -256,10 +256,51 @@ def test_ogni_pagina_si_apre_e_senza_accesso_no(app, login, path):
     assert "/auth/login" in app.test_client().get(path).location
 
 
-def test_solo_l_amministratore_gestisce_utenti_e_aziende(entra):
+def test_aziende_solo_amministratore_utenti_anche_direzione(entra):
     for nome in ("angelo", "ufficio"):
-        for path in ("/utenti/", "/aziende/", "/aziende/nuova"):
+        for path in ("/aziende/", "/aziende/nuova"):
             assert entra(nome).get(path).status_code == 403
+    c = entra("ufficio")
+    assert c.get("/utenti/").status_code == 403 and c.post("/utenti/nuovo", data={}).status_code == 403
+    assert "/utenti/" not in c.get("/").get_data(as_text=True)
+    casa = entra("angelo").get("/").get_data(as_text=True)
+    assert "/utenti/" in casa and 'href="/aziende/"' not in casa
+
+
+def _nuovo(nome, profilo, **altro):
+    return {"full_name": nome, "username": nome, "profilo": profilo, "password": "segnale-verde-3", "ripeti": "segnale-verde-3"} | altro
+
+
+def test_la_direzione_crea_e_gestisce_gli_utenti(app, entra):
+    c = entra("angelo")
+    c.post("/utenti/nuovo", data=_nuovo("grazia", "operatore", da_cambiare="1"))
+    u = User.query.filter_by(username="grazia").one()
+    assert u.role == "operatore" and u.must_change_password and u.check_password("segnale-verde-3")
+    n = app.test_client()
+    n.post("/auth/login", data={"username": "grazia", "password": "segnale-verde-3"})
+    assert "/auth/password" in n.get("/").location
+    c.post(f"/utenti/{u.id}/password", data={"password": "freccia-blu-82", "ripeti": "freccia-blu-82"})
+    assert u.check_password("freccia-blu-82")
+    c.post(f"/utenti/{u.id}/stato")
+    assert not u.is_active_flag
+    c.post(f"/utenti/{u.id}/elimina")
+    assert User.query.filter_by(username="grazia").first() is None
+
+
+def test_la_direzione_non_tocca_gli_amministratori(app, entra):
+    c = entra("angelo")
+    capo = User.query.filter_by(username="capo").one()
+    pagina = c.get("/utenti/").get_data(as_text=True)
+    assert 'value="commercialista"' not in pagina and f"/utenti/{capo.id}/" not in pagina
+    for via in ("password", "stato", "elimina"):
+        assert c.post(f"/utenti/{capo.id}/{via}", data={"password": "freccia-blu-82", "ripeti": "freccia-blu-82"}).status_code == 403
+    assert c.get(f"/utenti/{capo.id}/password").status_code == 403
+    c.post("/utenti/nuovo", data=_nuovo("furbo", "commercialista"))
+    assert User.query.filter_by(username="furbo").first() is None
+    capo.password_hash = User.PASSWORD_ASSENTE  # un amministratore rimasto senza password non si riprende da qui
+    db.session.commit()
+    assert c.post("/utenti/nuovo", data=_nuovo("capo", "operatore")).status_code == 403
+    assert capo.is_commercialista and not capo.ha_password
 
 
 def test_senza_azienda_scelta_si_va_alla_scelta(entra):
