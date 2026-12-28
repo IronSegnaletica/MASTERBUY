@@ -1,8 +1,12 @@
-"""Utenti e accessi — solo per l'amministratore (ruolo commercialista)."""
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+"""Utenti e accessi — per la direzione e l'amministratore.
+
+La direzione non vede il profilo Amministratore tra quelli da assegnare e non
+può toccare gli amministratori: altrimenti potrebbe diventarlo da sola.
+"""
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from blueprints.decorators import commercialista_required
+from blueprints.decorators import gestione_utenti_required
 from extensions import db
 from models import User
 from services.accessi import LUNGHEZZA_MINIMA, controlla_nuova, ritira
@@ -16,6 +20,17 @@ PROFILI = {
 }
 
 
+def _profili():
+    return {k: v for k, v in PROFILI.items() if k != "commercialista" or current_user.is_commercialista}
+
+
+def _utente(user_id):
+    user = db.get_or_404(User, user_id)
+    if not current_user.puo_gestire(user):
+        abort(403)
+    return user
+
+
 def _dati_password(user):
     """Mette la password scritta nel modulo. Ritorna l'errore, o None."""
     password = request.form.get("password", "")
@@ -27,26 +42,28 @@ def _dati_password(user):
 
 @utenti_bp.route("/")
 @login_required
-@commercialista_required
+@gestione_utenti_required
 def lista():
-    return render_template("utenti/lista.html", profili=PROFILI, minimo=LUNGHEZZA_MINIMA,
+    return render_template("utenti/lista.html", profili=PROFILI, assegnabili=_profili(), minimo=LUNGHEZZA_MINIMA,
                            utenti=User.query.order_by(User.is_active_flag.desc(), User.full_name).all())
 
 
 @utenti_bp.route("/nuovo", methods=["POST"])
 @login_required
-@commercialista_required
+@gestione_utenti_required
 def nuovo():
     username = request.form.get("username", "").strip()
     nome = request.form.get("full_name", "").strip() or username
     profilo = request.form.get("profilo")
-    if not username or " " in username or len(username) > 80 or len(nome) > 120 or profilo not in PROFILI:
+    if not username or " " in username or len(username) > 80 or len(nome) > 120 or profilo not in _profili():
         flash("Scrivi un nome utente senza spazi e scegli il profilo.", "danger")
         return redirect(url_for(".lista"))
     user = User.query.filter(db.func.lower(User.username) == username.lower()).first()
     if user is not None and user.ha_password:
         flash(f"L'utente {username} esiste già: usa Cambia password.", "danger")
         return redirect(url_for(".lista"))
+    if user is not None and not current_user.puo_gestire(user):
+        abort(403)
     if user is None:  # altrimenti era rimasto senza password: si riparte da lui
         user = User(password_hash=User.PASSWORD_ASSENTE)
     user.username, user.full_name, user.role = username, nome, profilo
@@ -64,9 +81,9 @@ def nuovo():
 
 @utenti_bp.route("/<int:user_id>/password", methods=["GET", "POST"])
 @login_required
-@commercialista_required
+@gestione_utenti_required
 def password(user_id):
-    user = db.get_or_404(User, user_id)
+    user = _utente(user_id)
     if user.id == current_user.id:
         return redirect(url_for("auth.cambia_password"))
     if request.method == "POST":
@@ -83,9 +100,9 @@ def password(user_id):
 
 @utenti_bp.route("/<int:user_id>/elimina", methods=["POST"])
 @login_required
-@commercialista_required
+@gestione_utenti_required
 def elimina(user_id):
-    user = db.get_or_404(User, user_id)
+    user = _utente(user_id)
     if user.id == current_user.id:
         flash("Non puoi eliminare il tuo stesso accesso.", "danger")
         return redirect(url_for(".lista"))
@@ -100,9 +117,9 @@ def elimina(user_id):
 
 @utenti_bp.route("/<int:user_id>/stato", methods=["POST"])
 @login_required
-@commercialista_required
+@gestione_utenti_required
 def cambia_stato(user_id):
-    user = db.get_or_404(User, user_id)
+    user = _utente(user_id)
     if user.id == current_user.id:
         flash("Non puoi disattivare il tuo stesso accesso.", "danger")
         return redirect(url_for(".lista"))

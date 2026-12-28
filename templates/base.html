@@ -48,9 +48,11 @@
     <a class="sidebar-link {{ 'active' if request.endpoint in ['parties.party_list', 'parties.party_edit'] }}" href="{{ url_for('parties.party_list') }}">🤝 Fornitori</a>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['materials.material_list'] }}" href="{{ url_for('materials.material_list') }}">🏷️ Articoli</a>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['parties.payment_term_list'] }}" href="{{ url_for('parties.payment_term_list') }}">📅 Termini di pagamento</a>
-    {% if current_user.is_commercialista %}
+    {% if current_user.gestisce_utenti %}
     <div class="sidebar-title">Amministrazione</div>
     <a class="sidebar-link {{ 'active' if request.endpoint in ['utenti.lista'] }}" href="{{ url_for('utenti.lista') }}">👤 Utenti e accessi</a>
+    {% endif %}
+    {% if current_user.is_commercialista %}
     <a class="sidebar-link {{ 'active' if request.endpoint in ['aziende.lista'] }}" href="{{ url_for('aziende.lista') }}">🏢 Aziende</a>
     {% endif %}
   </nav>

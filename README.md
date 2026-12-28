@@ -7,6 +7,11 @@ Si carica l'XML del fornitore. Ogni riga si collega alla riga d'ordine e si conf
 - **Torna:** la approva chiunque.
 - **Non torna** (prezzo, quantità, riga senza ordine, nota di credito): la approva solo la direzione, scrivendo perché.
 
+## Utenti
+- **Acquisti:** ordini, entrate merci e fatture che tornano con l'ordine.
+- **Direzione:** in più approva le fatture che non tornano e gestisce gli utenti, tranne gli amministratori.
+- **Amministratore:** tutto, comprese aziende e altri amministratori.
+
 ## Cosa ordinare
 Manca = scorta + ordini dei clienti − giacenza − ordini del magazzino − ordini aperti di MasterBuy, arrotondato al lotto. "Ordinare entro" = data del primo cliente scoperto − tempo del fornitore − giorni di sicurezza. Il tempo è quello misurato se ci sono almeno 3 consegne complete, altrimenti quello della scheda articolo o dell'ultima offerta.
 
