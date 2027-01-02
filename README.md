@@ -26,7 +26,7 @@ La merce arrivata va registrata **lo stesso giorno** qui e in MasterLogistic: fi
 | `LEDGER_DATABASE_URL` | solo la prima volta: database di MasterLedger da cui copiare fornitori, articoli, ordini ed entrate merci. Si usa solo se MasterBuy è vuoto, e in MasterLedger legge soltanto |
 | `MASTERLOGISTIC_URL` | giacenze, impegni e date dei clienti: serve a "Cosa ordinare" |
 | `ORDINI_API_TOKEN` | chiave con cui MasterLogistic legge gli ordini aperti (là `MASTERBUY_API_TOKEN`, con `MASTERBUY_URL`) |
-| `SALESFLOW_URL`, `SALESFLOW_API_TOKEN` | scorte, lotti e tempi degli articoli (in SalesFlow la chiave si chiama `ACQUISTI_API_TOKEN`) |
+| `SALESFLOW_URL`, `SALESFLOW_API_TOKEN` | scorte, lotti e tempi degli articoli, e archivio unico dei fornitori (`services/archivio.py`) (in SalesFlow la chiave si chiama `ACQUISTI_API_TOKEN`) |
 | `IRONPRODUCTION_URL`, `IRONPRODUCTION_API_KEY` | carico in officina e magazzino di Iron Wood |
 | `RFQ_SMTP_HOST`, `RFQ_SMTP_USERNAME`, `RFQ_SMTP_PASSWORD`, `RFQ_FROM_EMAIL` | invio delle richieste di offerta (facoltative) |
 | `APP_NAME` | nome mostrato, per esempio `MasterProcurement`. Con un nome diverso da `MasterBuy` le aziende Iron non si creano |

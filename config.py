@@ -66,6 +66,9 @@ class Config:
     # stesso valore di ACQUISTI_API_TOKEN in SalesFlow.
     SALESFLOW_URL = os.environ.get("SALESFLOW_URL", "").rstrip("/")
     SALESFLOW_API_TOKEN = os.environ.get("SALESFLOW_API_TOKEN", "").strip()
+    # Archivio unico dei fornitori (services/archivio.py): sta in SalesFlow, stessa chiave.
+    ARCHIVIO_TOKEN = SALESFLOW_API_TOKEN
+    ARCHIVIO_SOLO_FORNITORI = True
     # Chiave con cui MasterLogistic legge gli ordini aperti (là MASTERBUY_API_TOKEN).
     ORDINI_API_TOKEN = os.environ.get("ORDINI_API_TOKEN", "").strip()
 

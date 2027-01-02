@@ -539,3 +539,27 @@ PurchaseOrderLine.qty_invoiced = column_property(
            SupplierInvoice.__table__.c.stato == "approvata",
            SupplierInvoice.__table__.c.tipo_documento != "TD04")
     .correlate(PurchaseOrderLine.__table__).scalar_subquery())
+
+
+class SubjectLink(db.Model):
+    """Una scheda dell'archivio unico (SalesFlow) e il soggetto che qui le corrisponde. Vedi services/archivio.py."""
+    __tablename__ = "subject_links"
+    partner_id = db.Column(db.Integer, primary_key=True, autoincrement=False)      # id della scheda in SalesFlow
+    company_id = db.Column(db.Integer, db.ForeignKey("companies.id"), index=True)
+    economic_subject_id = db.Column(db.Integer, db.ForeignKey("economic_subjects.id"), index=True)      # vuoto = dubbio da sciogliere
+    doubt_id = db.Column(db.Integer, db.ForeignKey("economic_subjects.id"))      # stesso nome, ma senza dati fiscali per esserne certi
+    code = db.Column(db.String(60), nullable=False, default="")
+    name = db.Column(db.String(300), nullable=False, default="")
+    company = db.relationship("Company")
+    economic_subject = db.relationship("EconomicSubject", foreign_keys=[economic_subject_id])
+    doubt = db.relationship("EconomicSubject", foreign_keys=[doubt_id])
+
+
+class ArchiveState(db.Model):
+    """A che punto è la copia dell'archivio unico: una riga sola."""
+    __tablename__ = "archive_state"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    version = db.Column(db.String(40))      # vuota finché SalesFlow non ha risposto la prima volta
+    checked_at = db.Column(db.DateTime)
+    error = db.Column(db.String(300))
+    auto_from = db.Column(db.Integer)      # chi nasce dopo questo id va nell'archivio da solo
