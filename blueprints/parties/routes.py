@@ -2,10 +2,13 @@
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import login_required
 from decimal import Decimal, InvalidOperation
+from blueprints.parties.archivio import dati_contabili, monta, pagina
 from extensions import db
+from services import archivio
 from models import EconomicSubject, PaymentTerm, PaymentTermInstallment
 
 parties_bp = Blueprint("parties", __name__, template_folder="../../templates/parties")
+monta(parties_bp, lambda: [{"id": s.id, "nome": s.name} for s in EconomicSubject.query.filter_by(is_supplier=True, active=True).order_by(EconomicSubject.name)])
 
 
 def _save_subject(subject=None):
@@ -47,6 +50,8 @@ def _save_subject(subject=None):
 @parties_bp.route("/", methods=["GET", "POST"])
 @login_required
 def party_list():
+    if archivio.attivo():
+        return pagina(EconomicSubject.query.filter_by(is_supplier=True).order_by(EconomicSubject.name).all())
     if request.method == "POST":
         party, error = _save_subject()
         if error:
@@ -64,6 +69,8 @@ def party_list():
 @login_required
 def party_edit(party_id):
     party = EconomicSubject.query.get_or_404(party_id)
+    if archivio.attivo():
+        return dati_contabili(party, url_for("parties.party_list"))
     if request.method == "POST":
         party, error = _save_subject(party)
         if error:

@@ -22,6 +22,7 @@ def create_app(config_class=Config):
 
     # ── Modelli (import qui per evitare cicli di import) ───────
     from models import Company, User
+    from services import archivio
     from services.azienda_corrente import get_azienda_corrente
 
     @login_manager.user_loader
@@ -87,6 +88,12 @@ def create_app(config_class=Config):
                 return redirect(url_for("aziende.nuova"))
             return render_template("errors/senza_azienda.html"), 403
         return redirect(url_for("aziende.scegli", next=request.path if request.method == "GET" else None))
+
+    @app.before_request
+    def _archivio_unico():
+        """Prima delle pagine in cui si sceglie un fornitore: la copia dell'archivio è vecchia al massimo di un minuto."""
+        if request.method == "GET" and current_user.is_authenticated and request.blueprint in ("parties", "mm", "approvvigionamento", "fatture") and get_azienda_corrente() is not None:
+            archivio.aggiorna()
 
     @app.cli.command("seed")
     def seed():
